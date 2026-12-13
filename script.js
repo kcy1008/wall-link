@@ -119,6 +119,12 @@ let _solved    = false;   // 성공 판정 플래그 (중복 실행 방지)
 let _paused    = false;   // 일시정지 플래그
 
 // =====================================================
+// 힌트 상태
+// =====================================================
+const HINT_MAX = 3;
+let hintState = { remaining: HINT_MAX };
+
+// =====================================================
 // 퍼즐 데이터
 //
 // 구조: PUZZLES["{size}-{difficulty}"]
@@ -526,6 +532,7 @@ function showGameScreen(stageNum) {
   document.getElementById('hud-label').textContent = 'STAGE ' + stageNum;
   timerReset();
   _updatePauseBtn();
+  _resetHint();
 
   buildGameBoard(boardSize, difficulty);
   showScreen('screen-game');
@@ -931,6 +938,7 @@ function _resetBoard() {
   timerReset();
   _solved = false;
   _paused = false;
+  _resetHint();
   _initEdges(_bp.size);
   const wg = document.getElementById('wall-group');
   if (wg) wg.innerHTML = '';
@@ -1158,6 +1166,7 @@ function _checkWin() {
   _solved = true;
   timerStop();
   _updatePauseBtn();
+  _updateHintBtn();
   const progress = _saveProgress();
   _showWin(progress);
 }
@@ -1342,6 +1351,7 @@ function showPause() {
   _paused = true;
   timerStop();
   _updatePauseBtn();
+  _updateHintBtn();
 
   const elapsed = timerGetElapsed();
   const timeStr = _timerFormat(elapsed);
@@ -1380,6 +1390,7 @@ function hidePause() {
   _hidePause();
   if (!_solved) timerStart();
   _updatePauseBtn();
+  _updateHintBtn();
 }
 
 function _hidePause() {
@@ -1534,6 +1545,70 @@ function _hideHowTo() {
 }
 
 // =====================================================
+// 힌트 기능
+// =====================================================
+function _resetHint() {
+  hintState.remaining = HINT_MAX;
+  _updateHintBtn();
+}
+
+function _updateHintBtn() {
+  const btn = document.getElementById('ctrl-hint');
+  if (!btn) return;
+  const label = btn.querySelector('.ctrl-label');
+  if (label) label.textContent = '힌트 ' + hintState.remaining + '/' + HINT_MAX;
+  btn.disabled = hintState.remaining <= 0 || _paused || _solved || !_bp;
+}
+
+function _applyHint() {
+  if (_paused || _solved || hintState.remaining <= 0 || !_bp) return;
+
+  const puzzle = gameState.puzzle;
+  if (!puzzle?.solution) return;
+
+  const { size } = _bp;
+  const { H, V } = puzzle.solution;
+
+  // 아직 벽으로 놓지 않은 정답 엣지 수집 (X 표시도 후보 포함)
+  const candidates = [];
+  for (let r = 0; r <= size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (H[r][c] === 1 && hEdges[r][c] !== 1) candidates.push({ type: 'h', r, c });
+    }
+  }
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c <= size; c++) {
+      if (V[r][c] === 1 && vEdges[r][c] !== 1) candidates.push({ type: 'v', r, c });
+    }
+  }
+
+  if (candidates.length === 0) return;
+
+  // 사용 횟수 감소 (undo해도 복구하지 않음)
+  hintState.remaining--;
+  _updateHintBtn();
+
+  // 무작위로 하나 선택 후 엣지 적용 (타이머 시작·히스토리·클리어 판정 포함)
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  _applyEdge(pick.type, pick.r, pick.c, 1);
+
+  // 초록색 하이라이트 2초
+  const edgeEl = document.getElementById('edge-' + pick.type + '-' + pick.r + '-' + pick.c);
+  if (edgeEl) {
+    edgeEl.style.stroke = '#5ab870';
+    edgeEl.style.filter = 'drop-shadow(0 0 5px rgba(90,184,112,0.75))';
+    edgeEl.style.transition = 'stroke 0.6s ease, filter 0.6s ease';
+    setTimeout(() => {
+      if (edgeEl.isConnected) {
+        edgeEl.style.stroke = '';
+        edgeEl.style.filter = '';
+        setTimeout(() => { if (edgeEl.isConnected) edgeEl.style.transition = ''; }, 650);
+      }
+    }, 1500);
+  }
+}
+
+// =====================================================
 // 스테이지 선택 화면 — 렌더링 및 화면 전환
 // =====================================================
 function showStageScreen() {
@@ -1655,7 +1730,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('ctrl-xmark').addEventListener('click', () => _setMode('xmark'));
   document.getElementById('ctrl-undo' ).addEventListener('click', () => _undoEdge());
   document.getElementById('ctrl-redo' ).addEventListener('click', () => _redoEdge());
-  document.getElementById('ctrl-hint' ).addEventListener('click', () => console.log('힌트'));
+  document.getElementById('ctrl-hint' ).addEventListener('click', () => _applyHint());
   document.getElementById('ctrl-check').addEventListener('click', () => console.log('오류 확인'));
   document.getElementById('ctrl-reset').addEventListener('click', () => _resetBoard());
 
