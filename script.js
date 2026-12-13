@@ -1530,6 +1530,18 @@ function showHowTo() {
             </div>
           </div>
         </div>
+
+        <div class="howto-tips">
+          <div class="howto-tip">
+            <div class="howto-tip-title">💡 힌트</div>
+            <div class="howto-tip-desc">아직 그리지 않은 정답 선 하나를 자동으로 그려줍니다.<br>스테이지당 최대 3회 사용할 수 있습니다.</div>
+          </div>
+          <div class="howto-tip">
+            <div class="howto-tip-title">🔍 오류 확인</div>
+            <div class="howto-tip-desc">잘못 그린 선을 빨간색으로 2초간 표시합니다.<br>스테이지당 최대 3회 사용할 수 있습니다.</div>
+          </div>
+          <div class="howto-tip-note">두 기능 모두 시간 페널티는 없습니다.</div>
+        </div>
       </div>
 
       <button class="howto-confirm" id="howto-confirm">확인</button>
