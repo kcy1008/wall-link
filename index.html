@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WALL LINK</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- 고정 배경 레이어 -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <div id="app">
+
+    <!-- ===== 메인 화면 ===== -->
+    <div id="screen-main" class="screen active">
+      <div class="main-wrapper">
+
+        <header class="logo-area">
+          <div class="logo-deco top-deco" aria-hidden="true">
+            <span class="deco-line"></span>
+            <span class="deco-mark">◆</span>
+            <span class="deco-line"></span>
+          </div>
+          <h1 id="logo">WALL LINK</h1>
+          <p id="subtitle">벽 세우기</p>
+          <div class="logo-deco bottom-deco" aria-hidden="true">
+            <span class="deco-line"></span>
+            <span class="deco-mark">◆</span>
+            <span class="deco-line"></span>
+          </div>
+        </header>
+
+        <nav class="main-menu" aria-label="메인 메뉴">
+          <button class="btn-mode btn-solo" id="btn-solo">
+            <div class="mode-info">
+              <span class="mode-title">게임 시작</span>
+              <span class="mode-desc">크기 · 난이도 선택</span>
+            </div>
+            <span class="mode-arrow" aria-hidden="true">▶</span>
+          </button>
+
+          <button class="btn-mode btn-multi" id="btn-records">
+            <div class="mode-info">
+              <span class="mode-title">내 기록</span>
+              <span class="mode-desc">5×5 ~ 15×15 · 개인 최고 기록</span>
+            </div>
+            <span class="mode-arrow" aria-hidden="true">▶</span>
+          </button>
+
+          <div class="sub-menu">
+            <button class="btn-sub" id="btn-howto">게임 방법</button>
+            <span class="sub-sep" aria-hidden="true">|</span>
+            <button class="btn-sub btn-sound" id="btn-sound">
+              <span class="sound-icon" aria-hidden="true">♪</span>
+              <span class="sound-label">사운드 ON</span>
+            </button>
+          </div>
+        </nav>
+
+      </div>
+    </div>
+
+    <!-- ===== 게임 설정 화면 (크기 · 난이도 선택) ===== -->
+    <div id="screen-difficulty" class="screen">
+      <div class="setup-wrapper">
+
+        <!-- 상단 헤더 -->
+        <div class="screen-header">
+          <button class="btn-back" id="btn-back-main" aria-label="메인으로 돌아가기">
+            ◀ 뒤로
+          </button>
+          <h2 class="screen-title">게임 설정</h2>
+          <div class="header-spacer" aria-hidden="true"></div>
+        </div>
+
+        <!-- 1. 게임판 크기 선택 -->
+        <section class="setup-section" aria-labelledby="label-size">
+          <h3 class="setup-section-title" id="label-size">크기</h3>
+          <div class="size-btn-group" role="group" aria-label="게임판 크기 선택">
+            <button class="size-btn active" data-size="5"  aria-pressed="true">5×5</button>
+            <button class="size-btn"        data-size="7"  aria-pressed="false">7×7</button>
+            <button class="size-btn"        data-size="10" aria-pressed="false">10×10</button>
+          </div>
+        </section>
+
+        <!-- 2. 난이도 선택 -->
+        <section class="setup-section" aria-labelledby="label-diff">
+          <h3 class="setup-section-title" id="label-diff">난이도</h3>
+          <div class="diff-btn-group" role="group" aria-label="난이도 선택">
+            <button class="diff-btn active" data-difficulty="easy"   aria-pressed="true">쉬움</button>
+            <button class="diff-btn"        data-difficulty="normal" aria-pressed="false">보통</button>
+            <button class="diff-btn"        data-difficulty="hard"   aria-pressed="false">어려움</button>
+          </div>
+        </section>
+
+        <!-- 3. 개인 최고 기록 -->
+        <section class="setup-section" aria-labelledby="label-best">
+          <h3 class="setup-section-title" id="label-best">개인 최고 기록</h3>
+          <div class="best-time-area">
+            <span class="best-time-label">이 퍼즐 최고 기록</span>
+            <span class="best-time-display" id="best-time">--:--</span>
+          </div>
+        </section>
+
+        <!-- 하단 액션 버튼 -->
+        <div class="setup-actions">
+          <button class="btn-next-puzzle" id="btn-start-game">
+            <span class="next-puzzle-label">게임 시작</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== 게임 플레이 화면 ===== -->
+    <div id="screen-game" class="screen">
+      <div class="game-layout">
+
+        <!-- 상단 HUD -->
+        <header class="game-hud">
+          <button class="btn-back btn-back-game" id="btn-back-stage" aria-label="게임 설정으로 돌아가기">
+            ◀ 뒤로
+          </button>
+
+          <div class="hud-center">
+            <span class="hud-label" id="hud-label">EASY · 01</span>
+            <span class="hud-timer" id="hud-timer" aria-live="polite" aria-label="경과 시간">00:00</span>
+          </div>
+
+          <button class="btn-pause" id="btn-pause" aria-label="일시정지">
+            <span class="pause-icon" aria-hidden="true">⏸</span>
+          </button>
+        </header>
+
+        <!-- 게임판 영역 -->
+        <main class="board-area">
+          <div class="board-container" id="board-container" aria-label="슬리더링크 게임판">
+            <!-- SVG 게임판은 JavaScript로 생성됩니다 -->
+          </div>
+        </main>
+
+        <!-- 하단 컨트롤 -->
+        <footer class="game-controls" role="toolbar" aria-label="게임 컨트롤">
+
+          <!-- 모드 선택 -->
+          <button class="ctrl-btn ctrl-wall active" id="ctrl-wall" aria-pressed="true" aria-label="벽 설치 모드">
+            <span class="ctrl-icon" aria-hidden="true">▬</span>
+            <span class="ctrl-label">벽</span>
+          </button>
+          <button class="ctrl-btn ctrl-xmark" id="ctrl-xmark" aria-pressed="false" aria-label="X 표시 모드">
+            <span class="ctrl-icon" aria-hidden="true">✕</span>
+            <span class="ctrl-label">X표시</span>
+          </button>
+
+          <div class="ctrl-sep" aria-hidden="true"></div>
+
+          <!-- 실행 취소 / 다시 실행 -->
+          <button class="ctrl-btn" id="ctrl-undo" aria-label="실행 취소">
+            <span class="ctrl-icon" aria-hidden="true">↩</span>
+            <span class="ctrl-label">취소</span>
+          </button>
+          <button class="ctrl-btn" id="ctrl-redo" aria-label="다시 실행">
+            <span class="ctrl-icon" aria-hidden="true">↪</span>
+            <span class="ctrl-label">재실행</span>
+          </button>
+
+          <div class="ctrl-sep" aria-hidden="true"></div>
+
+          <!-- 보조 기능 -->
+          <button class="ctrl-btn" id="ctrl-hint" aria-label="힌트">
+            <span class="ctrl-icon" aria-hidden="true">?</span>
+            <span class="ctrl-label">힌트</span>
+          </button>
+          <button class="ctrl-btn" id="ctrl-check" aria-label="오류 확인">
+            <span class="ctrl-icon" aria-hidden="true">!</span>
+            <span class="ctrl-label">오류</span>
+          </button>
+          <button class="ctrl-btn ctrl-reset" id="ctrl-reset" aria-label="초기화">
+            <span class="ctrl-icon" aria-hidden="true">⟳</span>
+            <span class="ctrl-label">초기화</span>
+          </button>
+
+        </footer>
+      </div>
+    </div>
+    <!-- 다른 화면은 이후 단계에서 추가 -->
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

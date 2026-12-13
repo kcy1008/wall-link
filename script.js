@@ -1,0 +1,1238 @@
+// =====================================================
+// WALL LINK - script.js
+// =====================================================
+
+// =====================================================
+// 게임 상태 관리
+// boardSize / difficulty 두 값이 현재 퍼즐을 결정한다.
+// =====================================================
+const gameState = {
+  boardSize:  null,   // 5 | 7 | 10
+  difficulty: null,   // 'easy' | 'normal' | 'hard'
+  soundOn:    true,
+};
+
+// =====================================================
+// 상수 — 게임판 크기
+// =====================================================
+const BOARD_SIZES = [5, 7, 10];
+
+const BOARD_SIZE_LABEL = {
+  5:  '5×5',
+  7:  '7×7',
+  10: '10×10',
+};
+
+// =====================================================
+// 상수 — 난이도
+// =====================================================
+const DIFFICULTIES = ['easy', 'normal', 'hard'];
+
+const DIFFICULTY_LABEL = {
+  easy:   '쉬움',
+  normal: '보통',
+  hard:   '어려움',
+};
+
+const DIFFICULTY_COLOR = {
+  easy:   'var(--easy-color)',
+  normal: 'var(--normal-color)',
+  hard:   'var(--hard-color)',
+};
+
+// 게임 설정 화면의 현재 선택 상태 (gameState에 반영되기 전 단계)
+let setupBoardSize  = 5;
+let setupDifficulty = 'easy';
+
+// =====================================================
+// 게임판 조작 — 전역 상태
+// =====================================================
+let boardMode  = 'wall';  // 'wall' | 'xmark'
+let hEdges     = [];      // hEdges[r][c]: 가로 엣지 (r=0..N, c=0..N-1)
+let vEdges     = [];      // vEdges[r][c]: 세로 엣지 (r=0..N-1, c=0..N)
+let _bp        = null;    // 보드 파라미터 { size, PAD, cs, wallStroke }
+let _hoverEdge = null;    // 현재 hover 중인 엣지 { type, r, c } | null
+let _lastTouch = 0;       // 터치·클릭 중복 방지용 타임스탬프
+let _history   = [];      // undo/redo 히스토리
+let _histIdx   = -1;      // 현재 히스토리 위치
+let cellStatus = [];      // cellStatus[r][c] = 'free'|'unsatisfied'|'satisfied'|'exceeded'
+let _solved    = false;   // 성공 판정 플래그 (중복 실행 방지)
+
+// =====================================================
+// 퍼즐 데이터
+//
+// 구조: PUZZLES["{size}-{difficulty}"]
+//   예) PUZZLES["5-easy"], PUZZLES["10-hard"]
+//
+// 각 퍼즐 객체:
+//   { grid: N×N 배열, 셀 숫자(0~3) 또는 null(빈칸)
+//     solution: { H: (N+1)×N, V: N×(N+1) } — 힌트 기능용, 화면 미노출 }
+// =====================================================
+const PUZZLES = {
+
+  "5-easy": {
+    grid: [
+      [2, 3, null, 1, null],
+      [3, null, 1, 2, null],
+      [3, 1, null, 1, 3],
+      [2, 1, 2, 2, null],
+      [null, 2, 1, null, null],
+    ],
+    solution: {
+      H: [
+        [0, 1, 0, 0, 0],
+        [1, 0, 1, 1, 0],
+        [1, 0, 0, 0, 1],
+        [1, 0, 0, 1, 1],
+        [0, 1, 1, 0, 0],
+        [1, 0, 0, 0, 0],
+      ],
+      V: [
+        [0, 1, 1, 0, 0, 0],
+        [1, 0, 0, 0, 1, 0],
+        [0, 1, 0, 0, 0, 1],
+        [1, 0, 0, 1, 0, 0],
+        [1, 1, 0, 0, 0, 0],
+      ],
+    },
+  },
+
+  "5-normal": {
+    grid: [
+      [3, 3, null, 3, null],
+      [2, null, null, 1, null],
+      [2, null, null, 1, 3],
+      [null, 1, 2, 1, 2],
+      [null, null, null, 2, 2],
+    ],
+    solution: {
+      H: [
+        [1, 0, 1, 0, 1],
+        [0, 1, 0, 1, 0],
+        [1, 0, 0, 0, 1],
+        [0, 1, 1, 0, 1],
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 1, 1],
+      ],
+      V: [
+        [1, 1, 1, 1, 1, 1],
+        [1, 0, 0, 0, 0, 1],
+        [0, 1, 0, 0, 1, 0],
+        [0, 0, 0, 1, 0, 1],
+        [0, 0, 0, 1, 0, 1],
+      ],
+    },
+  },
+
+  "5-hard": {
+    grid: [
+      [1, 2, null, null, null],
+      [null, 2, null, 2, null],
+      [1, 3, 1, 1, 2],
+      [1, null, null, null, 3],
+      [null, 3, null, null, 2],
+    ],
+    solution: {
+      H: [
+        [0, 0, 1, 0, 0],
+        [1, 1, 0, 1, 0],
+        [1, 1, 0, 0, 0],
+        [0, 1, 0, 0, 1],
+        [0, 0, 1, 0, 1],
+        [0, 1, 0, 1, 0],
+      ],
+      V: [
+        [0, 0, 1, 1, 0, 0],
+        [1, 0, 0, 0, 1, 0],
+        [0, 0, 1, 0, 1, 0],
+        [0, 1, 0, 0, 0, 1],
+        [0, 1, 1, 1, 1, 0],
+      ],
+    },
+  },
+
+  "7-easy": {
+    grid: [
+      [null, null, 1, null, 1, null, 1],
+      [null, null, 1, 1, 1, 3, 1],
+      [1, 3, 3, 1, null, null, 3],
+      [2, null, 1, null, null, null, 2],
+      [3, null, 2, null, 1, 1, 2],
+      [2, 3, 2, null, 1, 1, 2],
+      [null, 1, null, 1, 3, 3, 3],
+    ],
+    solution: {
+      H: [
+        [0, 0, 0, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0, 1, 0],
+        [0, 1, 0, 0, 0, 1, 1],
+        [0, 0, 1, 0, 0, 0, 1],
+        [1, 0, 0, 1, 0, 0, 0],
+        [1, 0, 1, 0, 0, 0, 1],
+        [0, 1, 0, 0, 0, 1, 0],
+        [0, 0, 0, 0, 1, 0, 1],
+      ],
+      V: [
+        [0, 0, 0, 1, 0, 0, 1, 0],
+        [0, 0, 0, 1, 0, 1, 0, 0],
+        [0, 1, 1, 1, 0, 0, 0, 1],
+        [0, 1, 0, 0, 0, 0, 1, 0],
+        [1, 0, 0, 1, 1, 0, 1, 0],
+        [0, 1, 1, 0, 1, 0, 0, 1],
+        [0, 0, 0, 0, 1, 1, 1, 1],
+      ],
+    },
+  },
+
+  "7-normal": {
+    grid: [
+      [null, 1, null, 1, null, null, 1],
+      [2, null, 1, 1, 2, null, 1],
+      [3, null, null, 1, null, null, 1],
+      [2, null, null, null, 1, 1, 3],
+      [null, 3, 1, null, null, null, null],
+      [1, 3, null, 1, null, null, 3],
+      [null, 2, 3, 3, 3, null, 1],
+    ],
+    solution: {
+      H: [
+        [0, 0, 0, 0, 0, 1, 0],
+        [0, 1, 1, 1, 1, 0, 0],
+        [1, 0, 0, 0, 1, 1, 0],
+        [1, 0, 0, 0, 1, 1, 1],
+        [0, 1, 0, 0, 0, 0, 1],
+        [0, 1, 0, 0, 0, 0, 1],
+        [0, 1, 0, 1, 0, 1, 1],
+        [0, 0, 1, 0, 1, 0, 0],
+      ],
+      V: [
+        [0, 0, 0, 0, 0, 1, 1, 0],
+        [0, 1, 0, 0, 0, 0, 1, 0],
+        [1, 0, 0, 0, 1, 0, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 1, 0, 0, 0, 1, 0],
+        [0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 1, 1, 1, 1, 0, 0],
+      ],
+    },
+  },
+
+  "7-hard": {
+    grid: [
+      [1, 3, null, 3, 1, null, null],
+      [null, null, 3, 2, 1, null, null],
+      [null, 2, null, null, null, null, null],
+      [null, 2, 1, null, null, 1, null],
+      [3, null, null, null, null, null, 1],
+      [null, null, null, null, 1, 1, 3],
+      [null, 1, 2, 2, 2, 3, null],
+    ],
+    solution: {
+      H: [
+        [0, 1, 0, 1, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0],
+        [0, 1, 0, 0, 1, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, 1, 1],
+        [0, 0, 0, 1, 1, 0, 1],
+        [1, 1, 1, 0, 0, 1, 0],
+      ],
+      V: [
+        [0, 1, 1, 1, 1, 0, 0, 0],
+        [0, 1, 1, 1, 1, 0, 0, 0],
+        [0, 1, 0, 0, 1, 0, 0, 0],
+        [0, 0, 1, 0, 0, 1, 0, 0],
+        [1, 1, 1, 0, 0, 1, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 1, 0, 1, 1, 0],
+      ],
+    },
+  },
+
+  "10-easy": {
+    grid: [
+      [null, null, null, null, 1, null, null, 2, 1, null],
+      [null, null, null, null, 3, 1, null, null, 1, 2],
+      [null, null, null, null, 2, 1, null, null, null, 1],
+      [null, null, null, null, 2, 1, null, null, null, 1],
+      [null, null, null, 2, 2, null, null, null, 1, null],
+      [null, null, 1, 3, null, null, null, 1, 3, 2],
+      [null, null, null, 3, null, null, null, 1, 1, null],
+      [null, 1, 2, 2, null, null, 1, 3, 1, 1],
+      [2, 2, null, null, 1, null, 1, 2, 1, 1],
+      [3, 1, null, 2, 3, null, 2, 2, null, 2],
+    ],
+    solution: {
+      H: [
+        [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+        [0, 0, 0, 0, 1, 1, 0, 1, 1, 1],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+        [0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+        [0, 0, 0, 1, 0, 0, 0, 1, 0, 0],
+        [0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 0, 1, 1, 0, 1, 1],
+      ],
+      V: [
+        [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1],
+        [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1],
+      ],
+    },
+  },
+
+  "10-normal": {
+    grid: [
+      [null, null, 1, 3, 3, 3, 2, 2, 3, 1],
+      [null, null, null, null, 1, null, 1, 1, 1, 2],
+      [null, null, null, 3, 1, null, null, null, null, 3],
+      [null, null, 1, 2, null, null, null, null, 3, 2],
+      [null, null, 1, 1, null, null, null, 1, null, 3],
+      [null, null, null, 1, null, null, null, 3, 2, null],
+      [1, null, null, 1, null, null, 3, 1, 3, null],
+      [3, 1, 2, 2, 1, null, null, null, 2, null],
+      [null, 3, null, null, null, null, null, 1, null, 1],
+      [2, null, null, 2, null, 1, 1, 2, 2, null],
+    ],
+    solution: {
+      H: [
+        [0, 0, 0, 1, 0, 1, 0, 0, 1, 0],
+        [0, 0, 0, 0, 1, 0, 1, 1, 0, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 0, 0, 0, 1, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+        [0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+        [0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+        [1, 0, 1, 1, 0, 0, 1, 0, 1, 0],
+        [0, 0, 1, 0, 0, 0, 0, 1, 1, 0],
+        [0, 1, 0, 1, 0, 0, 0, 0, 1, 0],
+        [1, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+      ],
+      V: [
+        [0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0],
+        [0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
+        [1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0],
+        [1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+      ],
+    },
+  },
+
+  "10-hard": {
+    grid: [
+      [null, null, null, null, null, null, 3, null, 1, null],
+      [null, 1, 3, 2, 3, null, null, 1, 1, 3],
+      [null, 1, null, 3, null, null, 1, 1, null, 2],
+      [null, 2, 1, null, null, 2, 2, null, null, null],
+      [null, 1, null, null, null, null, 3, null, null, 1],
+      [1, null, null, null, null, null, null, 1, null, null],
+      [null, null, 1, 3, 2, 1, null, 3, 1, 1],
+      [2, 1, null, 2, null, 3, null, 2, null, null],
+      [null, null, 1, 1, null, 1, null, 3, null, 2],
+      [null, null, 2, 1, 3, null, null, 2, null, 1],
+    ],
+    solution: {
+      H: [
+        [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+        [0, 0, 1, 0, 1, 0, 1, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 1, 0, 1, 0, 0, 0, 0],
+        [1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+        [0, 0, 0, 1, 1, 0, 0, 1, 0, 0],
+        [0, 0, 0, 1, 0, 0, 1, 0, 0, 0],
+        [1, 1, 0, 0, 0, 1, 0, 1, 0, 1],
+        [0, 0, 0, 0, 1, 0, 0, 1, 0, 0],
+        [0, 0, 1, 1, 1, 0, 0, 0, 1, 0],
+      ],
+      V: [
+        [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+        [0, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0],
+        [0, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1],
+        [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+        [1, 0, 0, 0, 1, 1, 1, 0, 1, 0, 1],
+        [0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],
+        [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0],
+      ],
+    },
+  },
+
+};
+
+// =====================================================
+// 퍼즐 가져오기
+// 데이터가 없으면 플레이스홀더를 자동 생성한다.
+// =====================================================
+function getPuzzle(boardSize, difficulty) {
+  const key    = boardSize + '-' + difficulty;
+  const puzzle = PUZZLES[key];
+  if (puzzle) return puzzle;
+  return createPlaceholderPuzzle(boardSize);
+}
+
+// 플레이스홀더 퍼즐 — 디자인 확인·렌더링 테스트용
+function createPlaceholderPuzzle(size) {
+  const grid = Array.from({ length: size }, () => Array(size).fill(null));
+  const nums = [1, 2, 3, 2, 1, 2, 3, 2];
+  let   idx  = 0;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if ((r + c) % 3 === 0 && r > 0 && c > 0) {
+        grid[r][c] = nums[idx % nums.length];
+        idx++;
+      }
+    }
+  }
+  return { grid };
+}
+
+// =====================================================
+// localStorage 키 형식: walllink_{size}-{difficulty}
+//   예) walllink_5-easy
+// =====================================================
+function storageKey(boardSize, difficulty) {
+  return 'walllink_' + boardSize + '-' + difficulty;
+}
+
+// =====================================================
+// SVG 네임스페이스
+// =====================================================
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// =====================================================
+// 화면 전환
+// =====================================================
+function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+}
+
+// =====================================================
+// 게임 플레이 화면으로 이동
+// =====================================================
+function showGameScreen(boardSize, difficulty) {
+  const layout = document.querySelector('.game-layout');
+  if (layout) layout.style.setProperty('--stage-accent', DIFFICULTY_COLOR[difficulty]);
+
+  document.getElementById('hud-label').textContent =
+    BOARD_SIZE_LABEL[boardSize] + ' / ' + DIFFICULTY_LABEL[difficulty];
+  document.getElementById('hud-timer').textContent = '00:00';
+
+  buildGameBoard(boardSize, difficulty);
+  showScreen('screen-game');
+}
+
+// =====================================================
+// SVG 게임판 렌더링
+// =====================================================
+function buildGameBoard(boardSize, difficulty) {
+  const puzzleData = getPuzzle(boardSize, difficulty);
+  const grid       = puzzleData.grid;
+  const size       = boardSize;
+
+  gameState.boardSize  = boardSize;
+  gameState.difficulty = difficulty;
+  gameState.puzzle     = puzzleData;
+
+  const container = document.getElementById('board-container');
+  container.innerHTML = '';
+
+  const VB   = 300;
+  const PAD  = 20;
+  const GRID = VB - PAD * 2;
+  const cs   = GRID / size;
+
+  const dotX = c => PAD + c * cs;
+  const dotY = r => PAD + r * cs;
+
+  const wallStroke = Math.min(5.5, Math.max(2.0, cs * 0.1));
+  const fontSize   = Math.max(9,   Math.round(cs * 0.5));
+
+  _bp = { size, PAD, cs, wallStroke };
+  _initEdges(size);
+  const dotR       = size <= 5 ? 2.8 : size <= 7 ? 2.2 : 1.6;
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('id', 'game-board-svg');
+  svg.setAttribute('viewBox', '0 0 ' + VB + ' ' + VB);
+  svg.setAttribute('xmlns', SVG_NS);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label',
+    BOARD_SIZE_LABEL[boardSize] + ' ' + DIFFICULTY_LABEL[difficulty] + ' 슬리더링크 게임판');
+  svg.style.setProperty('--wall-stroke', '' + wallStroke);
+
+  // ── 레이어 1: 안내선 ──
+  const guideG = document.createElementNS(SVG_NS, 'g');
+  guideG.setAttribute('class', 'guide-lines');
+
+  for (let r = 0; r <= size; r++) {
+    for (let c = 0; c < size; c++) {
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', dotX(c).toFixed(2));     ln.setAttribute('y1', dotY(r).toFixed(2));
+      ln.setAttribute('x2', dotX(c + 1).toFixed(2)); ln.setAttribute('y2', dotY(r).toFixed(2));
+      ln.setAttribute('class', 'guide-h');
+      ln.setAttribute('data-type', 'h'); ln.setAttribute('data-r', r); ln.setAttribute('data-c', c);
+      guideG.appendChild(ln);
+    }
+  }
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c <= size; c++) {
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', dotX(c).toFixed(2)); ln.setAttribute('y1', dotY(r).toFixed(2));
+      ln.setAttribute('x2', dotX(c).toFixed(2)); ln.setAttribute('y2', dotY(r + 1).toFixed(2));
+      ln.setAttribute('class', 'guide-v');
+      ln.setAttribute('data-type', 'v'); ln.setAttribute('data-r', r); ln.setAttribute('data-c', c);
+      guideG.appendChild(ln);
+    }
+  }
+  svg.appendChild(guideG);
+
+  // ── 레이어 2: 셀 숫자 ──
+  const numberG = document.createElementNS(SVG_NS, 'g');
+  numberG.setAttribute('class', 'cell-numbers');
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const num = grid[r][c];
+      if (num === null) continue;
+
+      const cx = dotX(c) + cs / 2;
+      const cy = dotY(r) + cs / 2;
+
+      const text = document.createElementNS(SVG_NS, 'text');
+      text.setAttribute('x', cx.toFixed(2));
+      text.setAttribute('y', cy.toFixed(2));
+      text.setAttribute('id', 'num-' + r + '-' + c);
+      text.setAttribute('class', 'cell-number');
+      text.setAttribute('dominant-baseline', 'central');
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('font-size', fontSize);
+      text.setAttribute('data-r', r);
+      text.setAttribute('data-c', c);
+      text.textContent = num;
+      numberG.appendChild(text);
+    }
+  }
+  svg.appendChild(numberG);
+
+  // ── 레이어 3: 꼭짓점 점 ──
+  const dotG = document.createElementNS(SVG_NS, 'g');
+  dotG.setAttribute('class', 'dots');
+
+  for (let r = 0; r <= size; r++) {
+    for (let c = 0; c <= size; c++) {
+      const circle = document.createElementNS(SVG_NS, 'circle');
+      circle.setAttribute('cx', dotX(c).toFixed(2));
+      circle.setAttribute('cy', dotY(r).toFixed(2));
+      circle.setAttribute('r', dotR);
+      circle.setAttribute('class', 'dot');
+      dotG.appendChild(circle);
+    }
+  }
+  svg.appendChild(dotG);
+
+  // ── 레이어 4: 설치된 벽 (STEP 7에서 채움) ──
+  const wallG = document.createElementNS(SVG_NS, 'g');
+  wallG.setAttribute('id', 'wall-group');
+  wallG.setAttribute('class', 'walls');
+  svg.appendChild(wallG);
+
+  // ── 레이어 5: hover 미리보기 (STEP 7에서 채움) ──
+  const hoverG = document.createElementNS(SVG_NS, 'g');
+  hoverG.setAttribute('id', 'hover-group');
+  svg.appendChild(hoverG);
+
+  // ── 레이어 6: 클릭 히트박스 (STEP 7에서 이벤트 연결) ──
+  const hitG = document.createElementNS(SVG_NS, 'g');
+  hitG.setAttribute('id', 'hit-group');
+
+  for (let r = 0; r <= size; r++) {
+    for (let c = 0; c < size; c++) {
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', dotX(c).toFixed(2));     ln.setAttribute('y1', dotY(r).toFixed(2));
+      ln.setAttribute('x2', dotX(c + 1).toFixed(2)); ln.setAttribute('y2', dotY(r).toFixed(2));
+      ln.setAttribute('class', 'hit-h');
+      ln.setAttribute('data-type', 'h'); ln.setAttribute('data-r', r); ln.setAttribute('data-c', c);
+      hitG.appendChild(ln);
+    }
+  }
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c <= size; c++) {
+      const ln = document.createElementNS(SVG_NS, 'line');
+      ln.setAttribute('x1', dotX(c).toFixed(2)); ln.setAttribute('y1', dotY(r).toFixed(2));
+      ln.setAttribute('x2', dotX(c).toFixed(2)); ln.setAttribute('y2', dotY(r + 1).toFixed(2));
+      ln.setAttribute('class', 'hit-v');
+      ln.setAttribute('data-type', 'v'); ln.setAttribute('data-r', r); ln.setAttribute('data-c', c);
+      hitG.appendChild(ln);
+    }
+  }
+  svg.appendChild(hitG);
+
+  container.appendChild(svg);
+  _initCellStatus();   // SVG text 요소 생성 후 초기 색상 적용
+  _attachBoardEvents(svg);
+}
+
+// =====================================================
+// STEP 6 — 벽·X표시 조작 함수
+// =====================================================
+
+// ─── 초기화 ───────────────────────────────────────────
+function _initEdges(size) {
+  hEdges   = Array.from({ length: size + 1 }, () => Array(size).fill(0));
+  vEdges   = Array.from({ length: size },     () => Array(size + 1).fill(0));
+  _history = [];
+  _histIdx = -1;
+  _hoverEdge = null;
+  _solved = false;
+  _hideWin();
+}
+
+// ─── 좌표 변환: 화면 → SVG ────────────────────────────
+function _clientToSVG(svg, cx, cy) {
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return null;
+  const pt = svg.createSVGPoint();
+  pt.x = cx; pt.y = cy;
+  return pt.matrixTransform(ctm.inverse());
+}
+
+// ─── SVG 좌표 → 가장 가까운 엣지 ─────────────────────
+// 반환: { type:'h'|'v', r, c } | null
+function _svgToEdge(sx, sy) {
+  if (!_bp) return null;
+  const { size, PAD, cs } = _bp;
+  const fx = (sx - PAD) / cs;
+  const fy = (sy - PAD) / cs;
+  const T  = 0.42; // 격자 단위 허용 거리 (셀 크기의 42%)
+
+  // 보드 범위 밖이면 null
+  if (fx < -T || fx > size + T || fy < -T || fy > size + T) return null;
+
+  // 가로 엣지 후보 (행 snap, 열 floor)
+  const hr = Math.min(Math.max(Math.round(fy), 0), size);
+  const hc = Math.min(Math.max(Math.floor(fx), 0), size - 1);
+  const hd = Math.abs(fy - hr);
+
+  // 세로 엣지 후보 (행 floor, 열 snap)
+  const vr = Math.min(Math.max(Math.floor(fy), 0), size - 1);
+  const vc = Math.min(Math.max(Math.round(fx), 0), size);
+  const vd = Math.abs(fx - vc);
+
+  if (hd > T && vd > T) return null; // 셀 중앙 데드존
+
+  if (hd <= T && (vd > T || hd <= vd)) return { type: 'h', r: hr, c: hc };
+  return { type: 'v', r: vr, c: vc };
+}
+
+// ─── SVG 선분 좌표 설정 헬퍼 ──────────────────────────
+function _setSegCoords(el, type, r, c) {
+  const { PAD, cs } = _bp;
+  if (type === 'h') {
+    el.setAttribute('x1', (PAD + c * cs).toFixed(2));
+    el.setAttribute('y1', (PAD + r * cs).toFixed(2));
+    el.setAttribute('x2', (PAD + (c + 1) * cs).toFixed(2));
+    el.setAttribute('y2', (PAD + r * cs).toFixed(2));
+  } else {
+    el.setAttribute('x1', (PAD + c * cs).toFixed(2));
+    el.setAttribute('y1', (PAD + r * cs).toFixed(2));
+    el.setAttribute('x2', (PAD + c * cs).toFixed(2));
+    el.setAttribute('y2', (PAD + (r + 1) * cs).toFixed(2));
+  }
+}
+
+// ─── X 표시 선분 쌍 생성 ──────────────────────────────
+function _makeXLines(type, r, c, strokeWidth, stroke) {
+  const { PAD, cs } = _bp;
+  const mx  = type === 'h' ? PAD + (c + 0.5) * cs : PAD + c * cs;
+  const my  = type === 'h' ? PAD + r * cs          : PAD + (r + 0.5) * cs;
+  const arm = cs * 0.14;
+  const sw  = strokeWidth.toFixed(2);
+  return [
+    [mx - arm, my - arm, mx + arm, my + arm],
+    [mx - arm, my + arm, mx + arm, my - arm],
+  ].map(([x1, y1, x2, y2]) => {
+    const l = document.createElementNS(SVG_NS, 'line');
+    l.setAttribute('x1', x1.toFixed(2)); l.setAttribute('y1', y1.toFixed(2));
+    l.setAttribute('x2', x2.toFixed(2)); l.setAttribute('y2', y2.toFixed(2));
+    l.setAttribute('stroke-width', sw);
+    l.setAttribute('stroke-linecap', 'round');
+    if (stroke) l.setAttribute('stroke', stroke);
+    return l;
+  });
+}
+
+// ─── 엣지 렌더링 ──────────────────────────────────────
+function _renderEdge(type, r, c) {
+  if (!_bp) return;
+  const { wallStroke } = _bp;
+  const wallG = document.getElementById('wall-group');
+  if (!wallG) return;
+
+  const id  = 'edge-' + type + '-' + r + '-' + c;
+  const old = document.getElementById(id);
+  if (old) old.remove();
+
+  const state = type === 'h' ? hEdges[r][c] : vEdges[r][c];
+  if (state === 0) return;
+
+  if (state === 1) {
+    const el = document.createElementNS(SVG_NS, 'line');
+    el.setAttribute('id', id);
+    el.setAttribute('class', type === 'h' ? 'wall-h' : 'wall-v');
+    el.setAttribute('stroke-width', wallStroke);
+    _setSegCoords(el, type, r, c);
+    wallG.appendChild(el);
+  } else { // -1: X표시
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('id', id);
+    _makeXLines(type, r, c, wallStroke * 0.7, null).forEach(l => {
+      l.setAttribute('class', 'xmark-seg');
+      g.appendChild(l);
+    });
+    wallG.appendChild(g);
+  }
+}
+
+// ─── hover 미리보기 ───────────────────────────────────
+function _clearHover() {
+  const hg = document.getElementById('hover-group');
+  if (hg) hg.innerHTML = '';
+  _hoverEdge = null;
+  const svg = document.getElementById('game-board-svg');
+  if (svg) svg.style.cursor = '';
+}
+
+function _showHover(edge) {
+  if (!edge || !_bp) { _clearHover(); return; }
+  const { type, r, c } = edge;
+
+  if (_hoverEdge && _hoverEdge.type === type && _hoverEdge.r === r && _hoverEdge.c === c) return;
+
+  _clearHover();
+  _hoverEdge = { type, r, c };
+
+  const hg = document.getElementById('hover-group');
+  if (!hg) return;
+  const svg = document.getElementById('game-board-svg');
+  if (svg) svg.style.cursor = 'pointer';
+
+  const { wallStroke } = _bp;
+  const curState = type === 'h' ? hEdges[r][c] : vEdges[r][c];
+
+  if (boardMode === 'wall') {
+    const el = document.createElementNS(SVG_NS, 'line');
+    _setSegCoords(el, type, r, c);
+    el.setAttribute('stroke', curState === 1 ? '#909090' : '#f0a830');
+    el.setAttribute('stroke-width', wallStroke);
+    el.setAttribute('stroke-linecap', 'round');
+    el.setAttribute('opacity', '0.5');
+    el.setAttribute('pointer-events', 'none');
+    hg.appendChild(el);
+  } else { // xmark
+    const color = curState === -1 ? '#909090' : '#e05a5a';
+    _makeXLines(type, r, c, wallStroke * 0.75, color).forEach(l => {
+      l.setAttribute('opacity', '0.55');
+      l.setAttribute('pointer-events', 'none');
+      hg.appendChild(l);
+    });
+  }
+}
+
+function _updateHoverPreview() {
+  if (!_hoverEdge) return;
+  const e = _hoverEdge;
+  _hoverEdge = null;
+  _showHover(e);
+}
+
+// ─── 히스토리 ──────────────────────────────────────────
+function _histPush(type, r, c, oldState, newState) {
+  _history = _history.slice(0, _histIdx + 1);
+  _history.push({ type, r, c, oldState, newState });
+  _histIdx = _history.length - 1;
+}
+
+// ─── 엣지 상태 적용 ───────────────────────────────────
+function _applyEdge(type, r, c, newState) {
+  const oldState = type === 'h' ? hEdges[r][c] : vEdges[r][c];
+  if (oldState === newState) return;
+  _histPush(type, r, c, oldState, newState);
+  if (type === 'h') hEdges[r][c] = newState;
+  else              vEdges[r][c] = newState;
+  _renderEdge(type, r, c);
+  _updateNeighborStatus(type, r, c);
+  _updateHoverPreview();
+  _checkWin();
+}
+
+// ─── 클릭/터치 처리 ───────────────────────────────────
+function _handleClick(clientX, clientY) {
+  if (!_bp || _solved) return;
+  const svg = document.getElementById('game-board-svg');
+  if (!svg) return;
+  const sp = _clientToSVG(svg, clientX, clientY);
+  if (!sp) return;
+  const edge = _svgToEdge(sp.x, sp.y);
+  if (!edge) return;
+
+  const { type, r, c } = edge;
+  const cur = type === 'h' ? hEdges[r][c] : vEdges[r][c];
+
+  // 벽 모드: 비어있으면 벽, 벽이면 제거, X면 벽으로 교체
+  // X 모드: 비어있으면 X, X면 제거, 벽이면 X로 교체
+  const next = boardMode === 'wall'
+    ? (cur === 1 ? 0 : 1)
+    : (cur === -1 ? 0 : -1);
+
+  _applyEdge(type, r, c, next);
+}
+
+// ─── 실행 취소 / 다시 실행 ────────────────────────────
+function _undoEdge() {
+  if (_histIdx < 0) return;
+  const { type, r, c, oldState } = _history[_histIdx--];
+  if (type === 'h') hEdges[r][c] = oldState;
+  else              vEdges[r][c] = oldState;
+  _renderEdge(type, r, c);
+  _updateNeighborStatus(type, r, c);
+  _updateHoverPreview();
+}
+
+function _redoEdge() {
+  if (_histIdx >= _history.length - 1) return;
+  const { type, r, c, newState } = _history[++_histIdx];
+  if (type === 'h') hEdges[r][c] = newState;
+  else              vEdges[r][c] = newState;
+  _renderEdge(type, r, c);
+  _updateNeighborStatus(type, r, c);
+  _updateHoverPreview();
+}
+
+// ─── 게임판 초기화 ────────────────────────────────────
+function _resetBoard() {
+  if (!_bp) return;
+  _initEdges(_bp.size);
+  const wg = document.getElementById('wall-group');
+  if (wg) wg.innerHTML = '';
+  _clearHover();
+  _initCellStatus();  // 상태 재계산 + 숫자 색상 즉시 복구
+}
+
+// ─── 조작 모드 전환 ───────────────────────────────────
+function _setMode(mode) {
+  boardMode = mode;
+  document.getElementById('ctrl-wall')?.classList.toggle('active',  mode === 'wall');
+  document.getElementById('ctrl-xmark')?.classList.toggle('active', mode === 'xmark');
+  _updateHoverPreview();
+}
+
+// ─── SVG 이벤트 연결 ──────────────────────────────────
+function _attachBoardEvents(svg) {
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+
+  svg.addEventListener('mousemove', (e) => {
+    const sp = _clientToSVG(svg, e.clientX, e.clientY);
+    _showHover(sp ? _svgToEdge(sp.x, sp.y) : null);
+  });
+
+  svg.addEventListener('mouseleave', () => _clearHover());
+
+  svg.addEventListener('click', (e) => {
+    if (Date.now() - _lastTouch < 400) return;
+    _handleClick(e.clientX, e.clientY);
+  });
+
+  svg.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    _lastTouch = Date.now();
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const sp = _clientToSVG(svg, t.clientX, t.clientY);
+    _showHover(sp ? _svgToEdge(sp.x, sp.y) : null);
+    _handleClick(t.clientX, t.clientY);
+  }, { passive: false });
+
+  svg.addEventListener('touchend', () => _clearHover());
+}
+
+// =====================================================
+// STEP 7 — 셀별 벽 개수 계산 & 충족 상태 관리
+// =====================================================
+
+// 셀 (r, c) 주변에 설치된 벽의 수 (X표시 제외)
+function countWalls(r, c) {
+  let n = 0;
+  if (hEdges[r]     && hEdges[r][c]     === 1) n++; // 위
+  if (hEdges[r + 1] && hEdges[r + 1][c] === 1) n++; // 아래
+  if (vEdges[r]     && vEdges[r][c]     === 1) n++; // 왼쪽
+  if (vEdges[r]     && vEdges[r][c + 1] === 1) n++; // 오른쪽
+  return n;
+}
+
+// 셀 (r, c) 의 충족 상태
+// 반환: 'free' | 'unsatisfied' | 'satisfied' | 'exceeded'
+function getCellStatus(r, c) {
+  const clue = gameState.puzzle?.grid?.[r]?.[c];
+  if (clue === null || clue === undefined) return 'free';
+  const walls = countWalls(r, c);
+  if (walls === clue) return 'satisfied';
+  return walls < clue ? 'unsatisfied' : 'exceeded';
+}
+
+// 엣지 변경 시 인접 셀의 상태 갱신
+function _updateNeighborStatus(type, r, c) {
+  if (!_bp) return;
+  const { size } = _bp;
+  if (type === 'h') {
+    if (r > 0 && r - 1 < size) {
+      cellStatus[r - 1][c] = getCellStatus(r - 1, c);
+      _updateNumberColor(r - 1, c);
+    }
+    if (r < size) {
+      cellStatus[r][c] = getCellStatus(r, c);
+      _updateNumberColor(r, c);
+    }
+  } else {
+    if (c > 0 && c - 1 < size) {
+      cellStatus[r][c - 1] = getCellStatus(r, c - 1);
+      _updateNumberColor(r, c - 1);
+    }
+    if (c < size) {
+      cellStatus[r][c] = getCellStatus(r, c);
+      _updateNumberColor(r, c);
+    }
+  }
+}
+
+// 보드 초기화 시 전체 셀 상태 계산
+function _initCellStatus() {
+  if (!_bp) return;
+  const { size } = _bp;
+  cellStatus = Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => getCellStatus(r, c))
+  );
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      _updateNumberColor(r, c);
+    }
+  }
+}
+
+// ─── 전체 보드 상태 조회 (디버그·정답 판정용) ────────────
+function getBoardStatus() {
+  if (!_bp) return null;
+  const { size } = _bp;
+  return Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => ({
+      r, c,
+      clue:   gameState.puzzle?.grid?.[r]?.[c] ?? null,
+      walls:  countWalls(r, c),
+      status: cellStatus[r]?.[c] ?? 'free',
+    }))
+  );
+}
+
+// ─── 숫자 색상 DOM 업데이트 ──────────────────────────────
+function _updateNumberColor(r, c) {
+  const el = document.getElementById('num-' + r + '-' + c);
+  if (!el) return;
+  const s = cellStatus[r]?.[c];
+  if (s === 'satisfied') el.style.fill = '#777780';
+  else if (s === 'exceeded') el.style.fill = '#FF5252';
+  else el.style.fill = '';   // 'unsatisfied' / 'free' → CSS 기본값 (#E8E8F0)
+}
+
+// ─── 콘솔 디버그 함수 (브라우저 DevTools에서 호출 가능) ──
+function debugBoardStatus() {
+  if (!_bp) { console.warn('[WALL LINK] 게임판이 없습니다.'); return null; }
+  const { size } = _bp;
+  const status = getBoardStatus();
+  const icon = { satisfied: '✓', exceeded: '!', unsatisfied: ' ', free: '·' };
+
+  console.group('[WALL LINK] 셀별 벽 개수 / 상태');
+  for (let r = 0; r < size; r++) {
+    const row = status[r].map(cell => {
+      const c = cell.clue === null ? '.' : String(cell.clue);
+      return c + '(' + cell.walls + ')' + icon[cell.status];
+    }).join('  ');
+    console.log('행' + String(r).padStart(2) + ':  ' + row);
+  }
+  console.groupEnd();
+  return status;
+}
+
+// =====================================================
+// STEP 8 — 게임 성공 판정
+// =====================================================
+
+// 모든 벽이 단일 폐곡선을 형성하는지 확인
+// 조건: ① 벽 ≥ 1 ② 모든 꼭짓점 차수 = 0 or 2 ③ BFS로 단일 연결 성분
+function _isSingleLoop() {
+  const { size } = _bp;
+
+  // 활성 벽 목록
+  const walls = [];
+  for (let r = 0; r <= size; r++)
+    for (let c = 0; c < size; c++)
+      if (hEdges[r][c] === 1) walls.push({ type: 'h', r, c });
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c <= size; c++)
+      if (vEdges[r][c] === 1) walls.push({ type: 'v', r, c });
+
+  if (walls.length === 0) return false;
+
+  // 꼭짓점 차수 검사 (T자/십자 교차 → 차수 ≥ 3 → 실패)
+  for (let r = 0; r <= size; r++) {
+    for (let c = 0; c <= size; c++) {
+      let d = 0;
+      if (c > 0    && hEdges[r][c - 1] === 1) d++;
+      if (c < size && hEdges[r][c]     === 1) d++;
+      if (r > 0    && vEdges[r - 1][c] === 1) d++;
+      if (r < size && vEdges[r][c]     === 1) d++;
+      if (d !== 0 && d !== 2) return false;
+    }
+  }
+
+  // BFS: 모든 벽이 하나의 연결 성분인지 확인
+  const edgeKey = e => e.type + e.r + ',' + e.c;
+  const getAdj = (e) => {
+    const pts = e.type === 'h'
+      ? [[e.r, e.c], [e.r, e.c + 1]]
+      : [[e.r, e.c], [e.r + 1, e.c]];
+    const adj = [];
+    for (const [r, c] of pts) {
+      if (c > 0    && hEdges[r][c - 1] === 1) adj.push({ type: 'h', r, c: c - 1 });
+      if (c < size && hEdges[r][c]     === 1) adj.push({ type: 'h', r, c });
+      if (r > 0    && vEdges[r - 1][c] === 1) adj.push({ type: 'v', r: r - 1, c });
+      if (r < size && vEdges[r][c]     === 1) adj.push({ type: 'v', r, c });
+    }
+    return adj;
+  };
+
+  const seen = new Set([edgeKey(walls[0])]);
+  const q = [walls[0]];
+  while (q.length) {
+    for (const ne of getAdj(q.shift())) {
+      const k = edgeKey(ne);
+      if (!seen.has(k)) { seen.add(k); q.push(ne); }
+    }
+  }
+  return seen.size === walls.length;
+}
+
+// 성공 판정 메인 — _applyEdge 호출 후 자동 실행
+function _checkWin() {
+  if (!_bp || _solved) return;
+
+  // 숫자가 있는 모든 셀이 satisfied 여야 함
+  const { size } = _bp;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const s = cellStatus[r]?.[c];
+      if (s === 'unsatisfied' || s === 'exceeded') return;
+    }
+  }
+
+  if (!_isSingleLoop()) return;
+
+  _solved = true;
+  _saveProgress();
+  _showWin();
+}
+
+// ─── 클리어 기록 localStorage 저장 ──────────────────
+// 타이머가 구현되면 이 함수에서 bestTime도 함께 저장한다.
+function _saveProgress() {
+  const { boardSize, difficulty } = gameState;
+  if (!boardSize || !difficulty) return;
+
+  const key = storageKey(boardSize, difficulty);
+  let data = {};
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) data = JSON.parse(raw);
+  } catch {}
+
+  data.cleared = true;
+  // bestTime: 타이머 구현 후 여기서 함께 저장
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+// ─── 성공 오버레이 표시 ──────────────────────────────
+function _showWin() {
+  const ov = document.createElement('div');
+  ov.id = 'win-overlay';
+  ov.innerHTML =
+    '<div class="win-box">' +
+      '<div class="win-title">퍼즐 완성!</div>' +
+      '<div class="win-btns">' +
+        '<button id="win-restart">다시 시작</button>' +
+        '<button id="win-stages">게임 설정</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  document.getElementById('win-restart').addEventListener('click', () => {
+    _hideWin();
+    _resetBoard();
+  });
+  document.getElementById('win-stages').addEventListener('click', () => {
+    _hideWin();
+    showSetupScreen();
+  });
+}
+
+// ─── 성공 오버레이 제거 ──────────────────────────────
+function _hideWin() {
+  document.getElementById('win-overlay')?.remove();
+  _solved = false;
+}
+
+
+// =====================================================
+// 게임 설정 화면 — 초기화 및 화면 전환
+// =====================================================
+function showSetupScreen() {
+  if (!BOARD_SIZES.includes(setupBoardSize)) setupBoardSize = 5;
+  if (!setupDifficulty) setupDifficulty = 'easy';
+  _applySetupUI(setupBoardSize, setupDifficulty);
+  showScreen('screen-difficulty');
+}
+
+// 버튼 활성 상태 + 진행도 + 액센트 색상 한번에 갱신
+function _applySetupUI(boardSize, difficulty) {
+  document.querySelectorAll('.size-btn').forEach(btn => {
+    const on = parseInt(btn.dataset.size) === boardSize;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    const on = btn.dataset.difficulty === difficulty;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+
+  const wrapper = document.querySelector('.setup-wrapper');
+  if (wrapper) wrapper.style.setProperty('--setup-accent', DIFFICULTY_COLOR[difficulty]);
+
+  _updateSetupDynamic(boardSize, difficulty);
+}
+
+// 개인 최고 기록 표시 갱신 (크기·난이도 선택 시 호출)
+function _updateSetupDynamic(boardSize, difficulty) {
+  let bestTime = '--:--';
+  try {
+    const raw = localStorage.getItem(storageKey(boardSize, difficulty));
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data.bestTime) bestTime = data.bestTime;
+    }
+  } catch {}
+  const timeEl = document.getElementById('best-time');
+  if (timeEl) timeEl.textContent = bestTime;
+}
+
+// 특정 조합 클리어 여부 (내 기록 화면용)
+function isComboCleared(boardSize, difficulty) {
+  try {
+    const raw = localStorage.getItem(storageKey(boardSize, difficulty));
+    return !!(raw && JSON.parse(raw).cleared);
+  } catch { return false; }
+}
+
+// 전체 클리어 수 (0 ~ 9)
+function getTotalClearedCount() {
+  return BOARD_SIZES.reduce((sum, size) =>
+    sum + DIFFICULTIES.filter(d => isComboCleared(size, d)).length, 0);
+}
+
+// 모든 퍼즐 클리어 여부 (9/9)
+function isAllCleared() {
+  return getTotalClearedCount() >= BOARD_SIZES.length * DIFFICULTIES.length;
+}
+
+// =====================================================
+// 이벤트 리스너 등록
+// =====================================================
+document.addEventListener('DOMContentLoaded', () => {
+
+  // ── 메인 화면 ──
+  document.getElementById('btn-solo').addEventListener('click', () => {
+    showSetupScreen();
+  });
+
+  document.getElementById('btn-records').addEventListener('click', () => {
+    // 내 기록 화면 — 이후 단계에서 구현
+    console.log('내 기록 (이후 단계에서 구현)');
+  });
+
+  // ── 게임 설정 화면 ──
+
+  // 뒤로 → 메인
+  document.getElementById('btn-back-main').addEventListener('click', () => {
+    showScreen('screen-main');
+  });
+
+  // 크기 버튼 클릭
+  document.querySelectorAll('.size-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setupBoardSize = parseInt(btn.dataset.size);
+      _applySetupUI(setupBoardSize, setupDifficulty);
+    });
+  });
+
+  // 난이도 버튼 클릭
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setupDifficulty = btn.dataset.difficulty;
+      _applySetupUI(setupBoardSize, setupDifficulty);
+    });
+  });
+
+  // 게임 시작 → 선택한 크기·난이도로 바로 게임
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    gameState.boardSize  = setupBoardSize;
+    gameState.difficulty = setupDifficulty;
+    showGameScreen(setupBoardSize, setupDifficulty);
+  });
+
+  // ── 게임 플레이 화면 ──
+  document.getElementById('btn-back-stage').addEventListener('click', () => {
+    showSetupScreen();
+  });
+
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    console.log('일시정지 (이후 단계에서 구현)');
+  });
+
+  document.getElementById('ctrl-wall' ).addEventListener('click', () => _setMode('wall'));
+  document.getElementById('ctrl-xmark').addEventListener('click', () => _setMode('xmark'));
+  document.getElementById('ctrl-undo' ).addEventListener('click', () => _undoEdge());
+  document.getElementById('ctrl-redo' ).addEventListener('click', () => _redoEdge());
+  document.getElementById('ctrl-hint' ).addEventListener('click', () => console.log('힌트'));
+  document.getElementById('ctrl-check').addEventListener('click', () => console.log('오류 확인'));
+  document.getElementById('ctrl-reset').addEventListener('click', () => _resetBoard());
+
+  console.log('WALL LINK 스크립트 로드 완료');
+});
