@@ -117,6 +117,7 @@ let _history   = [];      // undo/redo 히스토리
 let _histIdx   = -1;      // 현재 히스토리 위치
 let cellStatus = [];      // cellStatus[r][c] = 'free'|'unsatisfied'|'satisfied'|'exceeded'
 let _solved    = false;   // 성공 판정 플래그 (중복 실행 방지)
+let _paused    = false;   // 일시정지 플래그
 
 // =====================================================
 // 퍼즐 데이터
@@ -513,6 +514,9 @@ function showScreen(screenId) {
 // 게임 플레이 화면으로 이동
 // =====================================================
 function showGameScreen(stageNum) {
+  _hidePause();
+  _paused = false;
+
   const stage = getStage(stageNum);
   const { boardSize, difficulty } = stage;
   gameState.stageNum = stageNum;
@@ -522,6 +526,7 @@ function showGameScreen(stageNum) {
 
   document.getElementById('hud-label').textContent = 'STAGE ' + stageNum;
   timerReset();
+  _updatePauseBtn();
 
   buildGameBoard(boardSize, difficulty);
   showScreen('screen-game');
@@ -858,9 +863,13 @@ function _histPush(type, r, c, oldState, newState) {
 
 // ─── 엣지 상태 적용 ───────────────────────────────────
 function _applyEdge(type, r, c, newState) {
+  if (_paused) return;
   const oldState = type === 'h' ? hEdges[r][c] : vEdges[r][c];
   if (oldState === newState) return;
-  if (!timerState.running && !_solved && newState !== 0) timerStart();
+  if (!timerState.running && !_solved && newState !== 0) {
+    timerStart();
+    _updatePauseBtn();
+  }
   _histPush(type, r, c, oldState, newState);
   if (type === 'h') hEdges[r][c] = newState;
   else              vEdges[r][c] = newState;
@@ -872,7 +881,7 @@ function _applyEdge(type, r, c, newState) {
 
 // ─── 클릭/터치 처리 ───────────────────────────────────
 function _handleClick(clientX, clientY) {
-  if (!_bp || _solved) return;
+  if (!_bp || _solved || _paused) return;
   const svg = document.getElementById('game-board-svg');
   if (!svg) return;
   const sp = _clientToSVG(svg, clientX, clientY);
@@ -916,8 +925,10 @@ function _redoEdge() {
 // ─── 게임판 초기화 ────────────────────────────────────
 function _resetBoard() {
   if (!_bp) return;
+  _hidePause();
   timerReset();
   _solved = false;
+  _paused = false;
   _initEdges(_bp.size);
   const wg = document.getElementById('wall-group');
   if (wg) wg.innerHTML = '';
@@ -1144,6 +1155,7 @@ function _checkWin() {
 
   _solved = true;
   timerStop();
+  _updatePauseBtn();
   const progress = _saveProgress();
   _showWin(progress);
 }
@@ -1247,6 +1259,70 @@ function _hideWin() {
   _solved = false;
 }
 
+// =====================================================
+// 일시정지 기능
+// =====================================================
+function _isPausable() {
+  // 타이머가 한 번이라도 작동했고, 클리어되지 않은 상태
+  return (timerState.running || timerState.elapsedMs > 0) && !_solved;
+}
+
+function _updatePauseBtn() {
+  const btn = document.getElementById('btn-pause');
+  if (!btn) return;
+  btn.disabled = !_isPausable() && !_paused;
+  btn.style.opacity = (btn.disabled) ? '0.35' : '';
+}
+
+function showPause() {
+  if (_paused || !_isPausable()) return;
+  _paused = true;
+  timerStop();
+  _updatePauseBtn();
+
+  const elapsed = timerGetElapsed();
+  const timeStr = _timerFormat(elapsed);
+  const stageNum = gameState.stageNum;
+
+  const ov = document.createElement('div');
+  ov.id = 'pause-overlay';
+  ov.innerHTML =
+    '<div class="pause-box">' +
+      '<div class="pause-title">PAUSE</div>' +
+      '<div class="pause-time">' + timeStr + '</div>' +
+      '<div class="pause-btns">' +
+        '<button id="pause-resume">계속하기</button>' +
+        '<button id="pause-restart">다시 시작</button>' +
+        '<button id="pause-stages">스테이지 선택</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  document.getElementById('pause-resume').addEventListener('click', () => {
+    hidePause();
+  });
+  document.getElementById('pause-restart').addEventListener('click', () => {
+    _hidePause();
+    _resetBoard();
+  });
+  document.getElementById('pause-stages').addEventListener('click', () => {
+    _hidePause();
+    _paused = false;
+    showStageScreen();
+  });
+}
+
+function hidePause() {
+  if (!_paused) return;
+  _hidePause();
+  if (!_solved) timerStart();
+  _updatePauseBtn();
+}
+
+function _hidePause() {
+  document.getElementById('pause-overlay')?.remove();
+  _paused = false;
+}
 
 // =====================================================
 // 스테이지 선택 화면 — 렌더링 및 화면 전환
@@ -1322,7 +1398,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-pause').addEventListener('click', () => {
-    console.log('일시정지 (이후 단계에서 구현)');
+    if (_paused) hidePause();
+    else         showPause();
+  });
+
+  // 탭 전환 / 창 최소화 시 자동 일시정지
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !_paused && _isPausable()) showPause();
   });
 
   document.getElementById('ctrl-wall' ).addEventListener('click', () => _setMode('wall'));

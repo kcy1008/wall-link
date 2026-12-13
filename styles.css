@@ -1056,6 +1056,101 @@ body {
 /* =====================================================
    STEP 8 — 성공 오버레이
    ===================================================== */
+/* =====================================================
+   일시정지 오버레이
+   ===================================================== */
+#pause-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 퍼즐판 완전히 가림 — 불투명 배경 */
+  background: rgba(10, 10, 18, 0.97);
+  backdrop-filter: blur(8px);
+  z-index: 998;
+  animation: win-fade-in 0.2s ease;
+}
+
+.pause-box {
+  background: #1a1a28;
+  border: 1px solid rgba(140, 180, 255, 0.28);
+  border-radius: 14px;
+  padding: 2.2rem 2.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+  min-width: 240px;
+}
+
+.pause-title {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: rgba(200, 215, 255, 0.92);
+  text-transform: uppercase;
+}
+
+.pause-time {
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  color: var(--number);
+}
+
+.pause-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.pause-btns button {
+  width: 100%;
+  padding: 0.7rem 1.4rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#pause-resume {
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  color: #1a1409;
+}
+
+#pause-resume:hover {
+  background: linear-gradient(135deg, #f4b840 0%, #d49a30 100%);
+}
+
+#pause-restart,
+#pause-stages {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(190, 195, 220, 0.88);
+}
+
+#pause-restart:hover,
+#pause-stages:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* 일시정지 버튼 비활성화 상태 */
+#btn-pause:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 #win-overlay {
   position: fixed;
   inset: 0;
