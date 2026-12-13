@@ -533,6 +533,7 @@ function showGameScreen(stageNum) {
   timerReset();
   _updatePauseBtn();
   _resetHint();
+  _resetCheck();
 
   buildGameBoard(boardSize, difficulty);
   showScreen('screen-game');
@@ -939,6 +940,7 @@ function _resetBoard() {
   _solved = false;
   _paused = false;
   _resetHint();
+  _resetCheck();
   _initEdges(_bp.size);
   const wg = document.getElementById('wall-group');
   if (wg) wg.innerHTML = '';
@@ -1167,6 +1169,7 @@ function _checkWin() {
   timerStop();
   _updatePauseBtn();
   _updateHintBtn();
+  _updateCheckBtn();
   const progress = _saveProgress();
   _showWin(progress);
 }
@@ -1352,6 +1355,7 @@ function showPause() {
   timerStop();
   _updatePauseBtn();
   _updateHintBtn();
+  _updateCheckBtn();
 
   const elapsed = timerGetElapsed();
   const timeStr = _timerFormat(elapsed);
@@ -1391,6 +1395,7 @@ function hidePause() {
   if (!_solved) timerStart();
   _updatePauseBtn();
   _updateHintBtn();
+  _updateCheckBtn();
 }
 
 function _hidePause() {
@@ -1609,6 +1614,97 @@ function _applyHint() {
 }
 
 // =====================================================
+// 오류 확인 기능
+// =====================================================
+const CHECK_MAX = 3;
+let checkState = { remaining: CHECK_MAX };
+
+function _resetCheck() {
+  checkState.remaining = CHECK_MAX;
+  _updateCheckBtn();
+}
+
+function _updateCheckBtn() {
+  const btn = document.getElementById('ctrl-check');
+  if (!btn) return;
+  const label = btn.querySelector('.ctrl-label');
+  if (label) label.textContent = '오류 ' + checkState.remaining + '/' + CHECK_MAX;
+  btn.disabled = checkState.remaining <= 0 || _paused || _solved || !_bp
+    || !!document.getElementById('howto-overlay');
+}
+
+function _applyCheck() {
+  if (_paused || _solved || checkState.remaining <= 0 || !_bp) return;
+  if (document.getElementById('howto-overlay')) return;
+
+  const puzzle = gameState.puzzle;
+  if (!puzzle?.solution) return;
+
+  const { size } = _bp;
+  const { H, V } = puzzle.solution;
+
+  // 현재 배치된 모든 벽 엣지 수집
+  const placedWalls = [];
+  for (let r = 0; r <= size; r++)
+    for (let c = 0; c < size; c++)
+      if (hEdges[r][c] === 1) placedWalls.push({ type: 'h', r, c });
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c <= size; c++)
+      if (vEdges[r][c] === 1) placedWalls.push({ type: 'v', r, c });
+
+  // 그려진 선이 없으면 차감 없이 안내만
+  if (placedWalls.length === 0) {
+    _showCheckToast('선을 먼저 그려주세요.', 'neutral');
+    return;
+  }
+
+  // 잘못된 선 (솔루션에 없는 벽)
+  const wrongEdges = placedWalls.filter(e =>
+    e.type === 'h' ? H[e.r][e.c] !== 1 : V[e.r][e.c] !== 1
+  );
+
+  // 횟수 차감
+  checkState.remaining--;
+  _updateCheckBtn();
+
+  if (wrongEdges.length === 0) {
+    _showCheckToast('현재까지 잘하고 있어요!', 'good');
+  } else {
+    _showCheckToast('잘못된 선이 ' + wrongEdges.length + '개 있어요.', 'bad');
+
+    // 빨간 하이라이트 1.5초 후 페이드
+    wrongEdges.forEach(e => {
+      const el = document.getElementById('edge-' + e.type + '-' + e.r + '-' + e.c);
+      if (!el) return;
+      el.style.stroke = '#FF5252';
+      el.style.filter = 'drop-shadow(0 0 5px rgba(255,82,82,0.75))';
+      el.style.transition = 'stroke 0.6s ease, filter 0.6s ease';
+      setTimeout(() => {
+        if (el.isConnected) {
+          el.style.stroke = '';
+          el.style.filter = '';
+          setTimeout(() => { if (el.isConnected) el.style.transition = ''; }, 650);
+        }
+      }, 1500);
+    });
+  }
+}
+
+// kind: 'good' | 'bad' | 'neutral'
+function _showCheckToast(msg, kind) {
+  document.getElementById('check-toast')?.remove();
+  const toast = document.createElement('div');
+  toast.id = 'check-toast';
+  toast.className = 'check-toast check-toast-' + kind;
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('check-toast-hide');
+    setTimeout(() => toast.remove(), 400);
+  }, 1600);
+}
+
+// =====================================================
 // 스테이지 선택 화면 — 렌더링 및 화면 전환
 // =====================================================
 function showStageScreen() {
@@ -1731,7 +1827,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('ctrl-undo' ).addEventListener('click', () => _undoEdge());
   document.getElementById('ctrl-redo' ).addEventListener('click', () => _redoEdge());
   document.getElementById('ctrl-hint' ).addEventListener('click', () => _applyHint());
-  document.getElementById('ctrl-check').addEventListener('click', () => console.log('오류 확인'));
+  document.getElementById('ctrl-check').addEventListener('click', () => _applyCheck());
   document.getElementById('ctrl-reset').addEventListener('click', () => _resetBoard());
 
   // 최초 접속 시 자동으로 게임 방법 표시
