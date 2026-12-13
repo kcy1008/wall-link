@@ -13,6 +13,56 @@ const gameState = {
 };
 
 // =====================================================
+// 타이머 상태
+// =====================================================
+const timerState = {
+  intervalId:  null,   // setInterval 핸들
+  startMs:     null,   // Date.now() 기준점
+  elapsedMs:   0,      // 누적 경과 ms
+  running:     false,
+};
+
+function _timerFormat(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const ss = String(totalSec % 60).padStart(2, '0');
+  return mm + ':' + ss;
+}
+
+function _timerTick() {
+  const el = document.getElementById('hud-timer');
+  if (el) el.textContent = _timerFormat(Date.now() - timerState.startMs + timerState.elapsedMs);
+}
+
+function timerStart() {
+  if (timerState.running) return;
+  timerState.startMs = Date.now();
+  timerState.running = true;
+  timerState.intervalId = setInterval(_timerTick, 500);
+}
+
+function timerStop() {
+  if (!timerState.running) return;
+  timerState.elapsedMs += Date.now() - timerState.startMs;
+  timerState.running = false;
+  clearInterval(timerState.intervalId);
+  timerState.intervalId = null;
+}
+
+function timerReset() {
+  timerStop();
+  timerState.elapsedMs = 0;
+  timerState.startMs   = null;
+  const el = document.getElementById('hud-timer');
+  if (el) el.textContent = '00:00';
+}
+
+function timerGetElapsed() {
+  if (timerState.running) return Date.now() - timerState.startMs + timerState.elapsedMs;
+  return timerState.elapsedMs;
+}
+
+// =====================================================
 // 상수 — 게임판 크기
 // =====================================================
 const BOARD_SIZES = [5, 7, 10];
@@ -435,7 +485,7 @@ function showGameScreen(boardSize, difficulty) {
 
   document.getElementById('hud-label').textContent =
     BOARD_SIZE_LABEL[boardSize] + ' / ' + DIFFICULTY_LABEL[difficulty];
-  document.getElementById('hud-timer').textContent = '00:00';
+  timerReset();
 
   buildGameBoard(boardSize, difficulty);
   showScreen('screen-game');
@@ -776,6 +826,7 @@ function _histPush(type, r, c, oldState, newState) {
 function _applyEdge(type, r, c, newState) {
   const oldState = type === 'h' ? hEdges[r][c] : vEdges[r][c];
   if (oldState === newState) return;
+  if (!timerState.running && !_solved && newState !== 0) timerStart();
   _histPush(type, r, c, oldState, newState);
   if (type === 'h') hEdges[r][c] = newState;
   else              vEdges[r][c] = newState;
@@ -831,6 +882,8 @@ function _redoEdge() {
 // ─── 게임판 초기화 ────────────────────────────────────
 function _resetBoard() {
   if (!_bp) return;
+  timerReset();
+  _solved = false;
   _initEdges(_bp.size);
   const wg = document.getElementById('wall-group');
   if (wg) wg.innerHTML = '';
@@ -1056,12 +1109,12 @@ function _checkWin() {
   if (!_isSingleLoop()) return;
 
   _solved = true;
+  timerStop();
   _saveProgress();
   _showWin();
 }
 
 // ─── 클리어 기록 localStorage 저장 ──────────────────
-// 타이머가 구현되면 이 함수에서 bestTime도 함께 저장한다.
 function _saveProgress() {
   const { boardSize, difficulty } = gameState;
   if (!boardSize || !difficulty) return;
@@ -1074,17 +1127,31 @@ function _saveProgress() {
   } catch {}
 
   data.cleared = true;
-  // bestTime: 타이머 구현 후 여기서 함께 저장
+
+  const elapsed = timerGetElapsed();
+  const timeStr = _timerFormat(elapsed);
+  if (!data.bestTime || elapsed < _parseTime(data.bestTime)) {
+    data.bestTime = timeStr;
+  }
+
   localStorage.setItem(key, JSON.stringify(data));
+}
+
+function _parseTime(str) {
+  const [mm, ss] = (str || '99:99').split(':').map(Number);
+  return (mm * 60 + ss) * 1000;
 }
 
 // ─── 성공 오버레이 표시 ──────────────────────────────
 function _showWin() {
+  const elapsed  = timerGetElapsed();
+  const timeStr  = _timerFormat(elapsed);
   const ov = document.createElement('div');
   ov.id = 'win-overlay';
   ov.innerHTML =
     '<div class="win-box">' +
       '<div class="win-title">퍼즐 완성!</div>' +
+      '<div class="win-time">' + timeStr + '</div>' +
       '<div class="win-btns">' +
         '<button id="win-restart">다시 시작</button>' +
         '<button id="win-stages">게임 설정</button>' +
