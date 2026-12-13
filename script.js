@@ -1188,11 +1188,37 @@ function _parseTime(str) {
   return (mm * 60 + ss) * 1000;
 }
 
+// 전체 스테이지 최고 기록 합산 (ms). 미클리어 스테이지 있으면 null
+function getTotalBestMs() {
+  let total = 0;
+  for (const s of STAGES) {
+    const best = getStageBestTime(s.num);
+    if (!best) return null;
+    total += _parseTime(best);
+  }
+  return total;
+}
+
+// ms → HH:MM:SS 또는 MM:SS
+function _formatTotalTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  if (h > 0) return String(h).padStart(2, '0') + ':' + mm + ':' + ss;
+  return mm + ':' + ss;
+}
+
 // ─── 성공 오버레이 표시 ──────────────────────────────
 function _showWin(progress) {
   const { stageNum } = gameState;
   const { timeStr, isNewRecord, prevBest } = progress || { timeStr: '00:00', isNewRecord: false, prevBest: '--:--' };
   const isLast = stageNum === 9;
+
+  // STAGE 9 클리어 → 전체 완료 화면
+  if (isLast) { _showAllClear(progress); return; }
 
   const timesHtml =
     '<div class="win-times">' +
@@ -1208,45 +1234,83 @@ function _showWin(progress) {
 
   const newRecordHtml = isNewRecord ? '<div class="win-new-record">NEW RECORD!</div>' : '';
 
-  let titleHtml, btnsHtml;
-  if (isLast) {
-    titleHtml =
-      '<div class="win-title">🎉 모든 스테이지 완료!</div>' +
-      '<div class="win-subtitle">WALL LINK를 완전히 클리어했습니다!</div>';
-    btnsHtml =
-      '<div class="win-btns">' +
-        '<button id="win-restart">다시 시작</button>' +
-        '<button id="win-stages">스테이지 선택</button>' +
-      '</div>';
-  } else {
-    titleHtml = '<div class="win-title">STAGE ' + stageNum + ' CLEAR</div>';
-    btnsHtml =
+  const ov = document.createElement('div');
+  ov.id = 'win-overlay';
+  ov.innerHTML =
+    '<div class="win-box">' +
+      '<div class="win-title">STAGE ' + stageNum + ' CLEAR</div>' +
+      newRecordHtml + timesHtml +
       '<div class="win-btns">' +
         '<button id="win-restart">다시 시작</button>' +
         '<button id="win-next">다음 스테이지</button>' +
         '<button id="win-stages">스테이지 선택</button>' +
-      '</div>';
-  }
-
-  const ov = document.createElement('div');
-  ov.id = 'win-overlay';
-  ov.innerHTML =
-    '<div class="win-box' + (isLast ? ' win-box-final' : '') + '">' +
-      titleHtml + newRecordHtml + timesHtml + btnsHtml +
+      '</div>' +
     '</div>';
   document.body.appendChild(ov);
 
-  document.getElementById('win-restart').addEventListener('click', () => {
+  document.getElementById('win-restart').addEventListener('click', () => { _hideWin(); _resetBoard(); });
+  document.getElementById('win-next').addEventListener('click', () => { _hideWin(); showGameScreen(stageNum + 1); });
+  document.getElementById('win-stages').addEventListener('click', () => { _hideWin(); showStageScreen(); });
+}
+
+// ─── 전체 스테이지 완료 화면 ──────────────────────────
+function _showAllClear(progress) {
+  const { timeStr, isNewRecord, prevBest } = progress || { timeStr: '00:00', isNewRecord: false, prevBest: '--:--' };
+
+  // 스테이지별 최고 기록 행
+  const stageRows = STAGES.map(s => {
+    const best = getStageBestTime(s.num) || '--:--';
+    return '<div class="ac-stage-row">' +
+      '<span class="ac-stage-name">STAGE ' + s.num +
+        ' <span class="ac-stage-sub">' + BOARD_SIZE_LABEL[s.boardSize] + ' · ' + DIFFICULTY_LABEL[s.difficulty] + '</span>' +
+      '</span>' +
+      '<span class="ac-stage-time">' + best + '</span>' +
+    '</div>';
+  }).join('');
+
+  // 합계 시간
+  const totalMs = getTotalBestMs();
+  const totalStr = totalMs !== null ? _formatTotalTime(totalMs) : '--:--';
+
+  const newRecordHtml = isNewRecord
+    ? '<div class="win-new-record ac-newrecord">STAGE 9 · NEW RECORD!</div>'
+    : '';
+
+  // 이번 STAGE 9 기록
+  const s9BestStr = isNewRecord ? timeStr : prevBest;
+
+  const ov = document.createElement('div');
+  ov.id = 'win-overlay';
+  ov.className = 'all-clear-overlay';
+  ov.innerHTML =
+    '<div class="all-clear-box">' +
+      '<div class="ac-trophy">🏆</div>' +
+      '<div class="ac-title">ALL STAGES CLEAR!</div>' +
+      '<div class="ac-count">9 / 9</div>' +
+      newRecordHtml +
+
+      // 총 합계
+      '<div class="ac-total-wrap">' +
+        '<span class="ac-total-label">전체 합계 기록</span>' +
+        '<span class="ac-total-time">' + totalStr + '</span>' +
+      '</div>' +
+
+      // 스테이지별 기록 목록
+      '<div class="ac-records">' + stageRows + '</div>' +
+
+      // 버튼
+      '<div class="ac-btns">' +
+        '<button id="ac-btn-retry">처음부터 다시 도전하기</button>' +
+        '<button id="ac-btn-stages">스테이지 선택으로 돌아가기</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+
+  document.getElementById('ac-btn-retry').addEventListener('click', () => {
     _hideWin();
-    _resetBoard();
+    showGameScreen(1);
   });
-  if (!isLast) {
-    document.getElementById('win-next').addEventListener('click', () => {
-      _hideWin();
-      showGameScreen(stageNum + 1);
-    });
-  }
-  document.getElementById('win-stages').addEventListener('click', () => {
+  document.getElementById('ac-btn-stages').addEventListener('click', () => {
     _hideWin();
     showStageScreen();
   });
@@ -1476,6 +1540,25 @@ function showStageScreen() {
   const grid = document.getElementById('stage-grid');
   grid.innerHTML = '';
 
+  // 전체 클리어 시 배너 표시
+  const wrapper = document.querySelector('.stage-select-wrapper');
+  document.getElementById('all-clear-banner')?.remove();
+  if (isAllCleared()) {
+    const totalMs  = getTotalBestMs();
+    const totalStr = totalMs !== null ? _formatTotalTime(totalMs) : '--:--';
+    const banner = document.createElement('div');
+    banner.id = 'all-clear-banner';
+    banner.className = 'all-clear-banner';
+    banner.innerHTML =
+      '<span class="acb-trophy">🏆</span>' +
+      '<span class="acb-text">ALL STAGES CLEAR!</span>' +
+      '<span class="acb-time">' + totalStr + '</span>' +
+      '<button class="acb-view" id="acb-view-btn">전체 기록 보기</button>';
+    // stage-grid 앞에 삽입
+    wrapper.insertBefore(banner, grid);
+    document.getElementById('acb-view-btn').addEventListener('click', () => _showAllClearStandalone());
+  }
+
   STAGES.forEach(stage => {
     const unlocked = isStageUnlocked(stage.num);
     const cleared  = isStageCleared(stage.num);
@@ -1506,6 +1589,12 @@ function showStageScreen() {
   });
 
   showScreen('screen-stage');
+}
+
+// 스테이지 선택 화면에서 전체 기록 보기 (버튼 리스너는 _showAllClear 내부에서 처리)
+function _showAllClearStandalone() {
+  if (document.getElementById('win-overlay')) return;
+  _showAllClear(null);
 }
 
 // 전체 클리어 수 (0 ~ 9)

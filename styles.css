@@ -630,6 +630,237 @@ body {
 }
 
 /* =====================================================
+   전체 클리어 화면 (all-clear overlay)
+   ===================================================== */
+.all-clear-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  z-index: 999;
+  animation: win-fade-in 0.35s ease;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.all-clear-box {
+  background: #15151f;
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.8rem 1.6rem 1.6rem;
+  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7), 0 0 40px rgba(240, 168, 48, 0.08);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.ac-trophy {
+  font-size: 3rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 12px rgba(240, 168, 48, 0.6));
+  animation: trophy-bounce 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes trophy-bounce {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-6px); }
+}
+
+.ac-title {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--wall);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.ac-count {
+  font-size: 1rem;
+  font-weight: 800;
+  color: rgba(190, 195, 220, 0.6);
+  letter-spacing: 0.08em;
+}
+
+.ac-newrecord {
+  font-size: 0.72rem;
+}
+
+/* 합계 기록 */
+.ac-total-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  background: rgba(240, 168, 48, 0.08);
+  border: 1px solid rgba(240, 168, 48, 0.25);
+  border-radius: 10px;
+  padding: 0.7rem 1.4rem;
+  width: 100%;
+}
+
+.ac-total-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(240, 168, 48, 0.65);
+  text-transform: uppercase;
+}
+
+.ac-total-time {
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  color: var(--wall);
+}
+
+/* 스테이지별 기록 목록 */
+.ac-records {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ac-stage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ac-stage-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ac-stage-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(200, 205, 230, 0.85);
+  letter-spacing: 0.04em;
+}
+
+.ac-stage-sub {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: rgba(160, 165, 190, 0.5);
+  margin-left: 0.3rem;
+}
+
+.ac-stage-time {
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.05em;
+  color: var(--number);
+}
+
+/* 버튼 그룹 */
+.ac-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+
+#ac-btn-retry {
+  width: 100%;
+  padding: 0.8rem;
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  border-radius: 8px;
+  color: #1a1409;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+#ac-btn-retry:hover { opacity: 0.88; }
+
+#ac-btn-stages {
+  width: 100%;
+  padding: 0.7rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: rgba(190, 195, 220, 0.85);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+#ac-btn-stages:hover { background: rgba(255, 255, 255, 0.09); }
+
+/* ── 스테이지 선택 화면 전체 클리어 배너 ── */
+.all-clear-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  background: rgba(240, 168, 48, 0.1);
+  border: 1px solid rgba(240, 168, 48, 0.3);
+  border-radius: 10px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.acb-trophy { font-size: 1.1rem; }
+
+.acb-text {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--wall);
+  flex: 1;
+}
+
+.acb-time {
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.06em;
+  color: var(--number);
+}
+
+.acb-view {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.3rem 0.7rem;
+  background: rgba(240, 168, 48, 0.15);
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 20px;
+  color: var(--wall);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.acb-view:hover { background: rgba(240, 168, 48, 0.25); }
+
+/* =====================================================
    클리어 오버레이 — 스테이지 모드 추가 스타일
    ===================================================== */
 .win-subtitle {
