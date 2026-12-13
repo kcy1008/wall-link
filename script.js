@@ -7,9 +7,8 @@
 // boardSize / difficulty 두 값이 현재 퍼즐을 결정한다.
 // =====================================================
 const gameState = {
-  boardSize:  null,   // 5 | 7 | 10
-  difficulty: null,   // 'easy' | 'normal' | 'hard'
-  soundOn:    true,
+  stageNum: null,   // 1 ~ 9
+  soundOn:  true,
 };
 
 // =====================================================
@@ -90,9 +89,20 @@ const DIFFICULTY_COLOR = {
   hard:   'var(--hard-color)',
 };
 
-// 게임 설정 화면의 현재 선택 상태 (gameState에 반영되기 전 단계)
-let setupBoardSize  = 5;
-let setupDifficulty = 'easy';
+// =====================================================
+// 상수 — 스테이지 목록 (9개)
+// =====================================================
+const STAGES = [
+  { num: 1, boardSize: 5,  difficulty: 'easy'   },
+  { num: 2, boardSize: 5,  difficulty: 'normal' },
+  { num: 3, boardSize: 5,  difficulty: 'hard'   },
+  { num: 4, boardSize: 7,  difficulty: 'easy'   },
+  { num: 5, boardSize: 7,  difficulty: 'normal' },
+  { num: 6, boardSize: 7,  difficulty: 'hard'   },
+  { num: 7, boardSize: 10, difficulty: 'easy'   },
+  { num: 8, boardSize: 10, difficulty: 'normal' },
+  { num: 9, boardSize: 10, difficulty: 'hard'   },
+];
 
 // =====================================================
 // 게임판 조작 — 전역 상태
@@ -456,11 +466,34 @@ function createPlaceholderPuzzle(size) {
 }
 
 // =====================================================
-// localStorage 키 형식: walllink_{size}-{difficulty}
-//   예) walllink_5-easy
+// localStorage 키 형식: walllink_stage_{n}
+//   예) walllink_stage_1 ~ walllink_stage_9
 // =====================================================
-function storageKey(boardSize, difficulty) {
-  return 'walllink_' + boardSize + '-' + difficulty;
+function storageKey(stageNum) {
+  return 'walllink_stage_' + stageNum;
+}
+
+// ─── 스테이지 헬퍼 ─────────────────────────────────
+function getStage(num) { return STAGES[num - 1]; }
+
+function isStageCleared(num) {
+  try {
+    const raw = localStorage.getItem(storageKey(num));
+    return !!(raw && JSON.parse(raw).cleared);
+  } catch { return false; }
+}
+
+function isStageUnlocked(num) {
+  if (num === 1) return true;
+  return isStageCleared(num - 1);
+}
+
+function getStageBestTime(num) {
+  try {
+    const raw = localStorage.getItem(storageKey(num));
+    if (raw) { const d = JSON.parse(raw); return d.bestTime || null; }
+  } catch {}
+  return null;
 }
 
 // =====================================================
@@ -479,12 +512,15 @@ function showScreen(screenId) {
 // =====================================================
 // 게임 플레이 화면으로 이동
 // =====================================================
-function showGameScreen(boardSize, difficulty) {
+function showGameScreen(stageNum) {
+  const stage = getStage(stageNum);
+  const { boardSize, difficulty } = stage;
+  gameState.stageNum = stageNum;
+
   const layout = document.querySelector('.game-layout');
   if (layout) layout.style.setProperty('--stage-accent', DIFFICULTY_COLOR[difficulty]);
 
-  document.getElementById('hud-label').textContent =
-    BOARD_SIZE_LABEL[boardSize] + ' / ' + DIFFICULTY_LABEL[difficulty];
+  document.getElementById('hud-label').textContent = 'STAGE ' + stageNum;
   timerReset();
 
   buildGameBoard(boardSize, difficulty);
@@ -499,9 +535,7 @@ function buildGameBoard(boardSize, difficulty) {
   const grid       = puzzleData.grid;
   const size       = boardSize;
 
-  gameState.boardSize  = boardSize;
-  gameState.difficulty = difficulty;
-  gameState.puzzle     = puzzleData;
+  gameState.puzzle = puzzleData;
 
   const container = document.getElementById('board-container');
   container.innerHTML = '';
@@ -1110,31 +1144,32 @@ function _checkWin() {
 
   _solved = true;
   timerStop();
-  _saveProgress();
-  _showWin();
+  const progress = _saveProgress();
+  _showWin(progress);
 }
 
 // ─── 클리어 기록 localStorage 저장 ──────────────────
 function _saveProgress() {
-  const { boardSize, difficulty } = gameState;
-  if (!boardSize || !difficulty) return;
+  const { stageNum } = gameState;
+  if (!stageNum) return { timeStr: '00:00', isNewRecord: false, prevBest: '--:--' };
 
-  const key = storageKey(boardSize, difficulty);
+  const key = storageKey(stageNum);
   let data = {};
   try {
     const raw = localStorage.getItem(key);
     if (raw) data = JSON.parse(raw);
   } catch {}
 
-  data.cleared = true;
+  const elapsed      = timerGetElapsed();
+  const timeStr      = _timerFormat(elapsed);
+  const prevBest     = data.bestTime || null;
+  const isNewRecord  = !prevBest || elapsed < _parseTime(prevBest);
 
-  const elapsed = timerGetElapsed();
-  const timeStr = _timerFormat(elapsed);
-  if (!data.bestTime || elapsed < _parseTime(data.bestTime)) {
-    data.bestTime = timeStr;
-  }
+  data.cleared = true;
+  if (isNewRecord) data.bestTime = timeStr;
 
   localStorage.setItem(key, JSON.stringify(data));
+  return { timeStr, isNewRecord, prevBest: prevBest || '--:--' };
 }
 
 function _parseTime(str) {
@@ -1143,19 +1178,50 @@ function _parseTime(str) {
 }
 
 // ─── 성공 오버레이 표시 ──────────────────────────────
-function _showWin() {
-  const elapsed  = timerGetElapsed();
-  const timeStr  = _timerFormat(elapsed);
+function _showWin(progress) {
+  const { stageNum } = gameState;
+  const { timeStr, isNewRecord, prevBest } = progress || { timeStr: '00:00', isNewRecord: false, prevBest: '--:--' };
+  const isLast = stageNum === 9;
+
+  const timesHtml =
+    '<div class="win-times">' +
+      '<div class="win-time-row">' +
+        '<span class="win-time-label">이번 기록</span>' +
+        '<span class="win-time-val">' + timeStr + '</span>' +
+      '</div>' +
+      '<div class="win-time-row">' +
+        '<span class="win-time-label">최고 기록</span>' +
+        '<span class="win-time-val">' + (isNewRecord ? timeStr : prevBest) + '</span>' +
+      '</div>' +
+    '</div>';
+
+  const newRecordHtml = isNewRecord ? '<div class="win-new-record">NEW RECORD!</div>' : '';
+
+  let titleHtml, btnsHtml;
+  if (isLast) {
+    titleHtml =
+      '<div class="win-title">🎉 모든 스테이지 완료!</div>' +
+      '<div class="win-subtitle">WALL LINK를 완전히 클리어했습니다!</div>';
+    btnsHtml =
+      '<div class="win-btns">' +
+        '<button id="win-restart">다시 시작</button>' +
+        '<button id="win-stages">스테이지 선택</button>' +
+      '</div>';
+  } else {
+    titleHtml = '<div class="win-title">STAGE ' + stageNum + ' CLEAR</div>';
+    btnsHtml =
+      '<div class="win-btns">' +
+        '<button id="win-restart">다시 시작</button>' +
+        '<button id="win-next">다음 스테이지</button>' +
+        '<button id="win-stages">스테이지 선택</button>' +
+      '</div>';
+  }
+
   const ov = document.createElement('div');
   ov.id = 'win-overlay';
   ov.innerHTML =
-    '<div class="win-box">' +
-      '<div class="win-title">퍼즐 완성!</div>' +
-      '<div class="win-time">' + timeStr + '</div>' +
-      '<div class="win-btns">' +
-        '<button id="win-restart">다시 시작</button>' +
-        '<button id="win-stages">게임 설정</button>' +
-      '</div>' +
+    '<div class="win-box' + (isLast ? ' win-box-final' : '') + '">' +
+      titleHtml + newRecordHtml + timesHtml + btnsHtml +
     '</div>';
   document.body.appendChild(ov);
 
@@ -1163,9 +1229,15 @@ function _showWin() {
     _hideWin();
     _resetBoard();
   });
+  if (!isLast) {
+    document.getElementById('win-next').addEventListener('click', () => {
+      _hideWin();
+      showGameScreen(stageNum + 1);
+    });
+  }
   document.getElementById('win-stages').addEventListener('click', () => {
     _hideWin();
-    showSetupScreen();
+    showStageScreen();
   });
 }
 
@@ -1177,66 +1249,52 @@ function _hideWin() {
 
 
 // =====================================================
-// 게임 설정 화면 — 초기화 및 화면 전환
+// 스테이지 선택 화면 — 렌더링 및 화면 전환
 // =====================================================
-function showSetupScreen() {
-  if (!BOARD_SIZES.includes(setupBoardSize)) setupBoardSize = 5;
-  if (!setupDifficulty) setupDifficulty = 'easy';
-  _applySetupUI(setupBoardSize, setupDifficulty);
-  showScreen('screen-difficulty');
-}
+function showStageScreen() {
+  const grid = document.getElementById('stage-grid');
+  grid.innerHTML = '';
 
-// 버튼 활성 상태 + 진행도 + 액센트 색상 한번에 갱신
-function _applySetupUI(boardSize, difficulty) {
-  document.querySelectorAll('.size-btn').forEach(btn => {
-    const on = parseInt(btn.dataset.size) === boardSize;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+  STAGES.forEach(stage => {
+    const unlocked = isStageUnlocked(stage.num);
+    const cleared  = isStageCleared(stage.num);
+    const best     = getStageBestTime(stage.num);
 
-  document.querySelectorAll('.diff-btn').forEach(btn => {
-    const on = btn.dataset.difficulty === difficulty;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+    const btn = document.createElement('button');
+    btn.className = 'stage-card' +
+      (cleared  ? ' cleared' : '') +
+      (!unlocked ? ' locked'  : '');
+    btn.disabled = !unlocked;
+    btn.setAttribute('role', 'listitem');
 
-  const wrapper = document.querySelector('.setup-wrapper');
-  if (wrapper) wrapper.style.setProperty('--setup-accent', DIFFICULTY_COLOR[difficulty]);
+    const diffColor = DIFFICULTY_COLOR[stage.difficulty];
+    btn.style.setProperty('--card-accent', diffColor);
 
-  _updateSetupDynamic(boardSize, difficulty);
-}
+    btn.innerHTML =
+      '<div class="stage-num">STAGE ' + stage.num + '</div>' +
+      '<div class="stage-info">' +
+        BOARD_SIZE_LABEL[stage.boardSize] + ' · ' + DIFFICULTY_LABEL[stage.difficulty] +
+      '</div>' +
+      (cleared  ? '<div class="stage-best">' + (best || '--:--') + '</div>' : '') +
+      (!unlocked ? '<div class="stage-lock">🔒</div>' : '');
 
-// 개인 최고 기록 표시 갱신 (크기·난이도 선택 시 호출)
-function _updateSetupDynamic(boardSize, difficulty) {
-  let bestTime = '--:--';
-  try {
-    const raw = localStorage.getItem(storageKey(boardSize, difficulty));
-    if (raw) {
-      const data = JSON.parse(raw);
-      if (data.bestTime) bestTime = data.bestTime;
+    if (unlocked) {
+      btn.addEventListener('click', () => showGameScreen(stage.num));
     }
-  } catch {}
-  const timeEl = document.getElementById('best-time');
-  if (timeEl) timeEl.textContent = bestTime;
-}
+    grid.appendChild(btn);
+  });
 
-// 특정 조합 클리어 여부 (내 기록 화면용)
-function isComboCleared(boardSize, difficulty) {
-  try {
-    const raw = localStorage.getItem(storageKey(boardSize, difficulty));
-    return !!(raw && JSON.parse(raw).cleared);
-  } catch { return false; }
+  showScreen('screen-stage');
 }
 
 // 전체 클리어 수 (0 ~ 9)
 function getTotalClearedCount() {
-  return BOARD_SIZES.reduce((sum, size) =>
-    sum + DIFFICULTIES.filter(d => isComboCleared(size, d)).length, 0);
+  return STAGES.filter(s => isStageCleared(s.num)).length;
 }
 
-// 모든 퍼즐 클리어 여부 (9/9)
+// 모든 스테이지 클리어 여부
 function isAllCleared() {
-  return getTotalClearedCount() >= BOARD_SIZES.length * DIFFICULTIES.length;
+  return getTotalClearedCount() >= STAGES.length;
 }
 
 // =====================================================
@@ -1246,47 +1304,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── 메인 화면 ──
   document.getElementById('btn-solo').addEventListener('click', () => {
-    showSetupScreen();
+    showStageScreen();
   });
 
   document.getElementById('btn-records').addEventListener('click', () => {
-    // 내 기록 화면 — 이후 단계에서 구현
     console.log('내 기록 (이후 단계에서 구현)');
   });
 
-  // ── 게임 설정 화면 ──
-
-  // 뒤로 → 메인
+  // ── 스테이지 선택 화면 ──
   document.getElementById('btn-back-main').addEventListener('click', () => {
     showScreen('screen-main');
   });
 
-  // 크기 버튼 클릭
-  document.querySelectorAll('.size-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setupBoardSize = parseInt(btn.dataset.size);
-      _applySetupUI(setupBoardSize, setupDifficulty);
-    });
-  });
-
-  // 난이도 버튼 클릭
-  document.querySelectorAll('.diff-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setupDifficulty = btn.dataset.difficulty;
-      _applySetupUI(setupBoardSize, setupDifficulty);
-    });
-  });
-
-  // 게임 시작 → 선택한 크기·난이도로 바로 게임
-  document.getElementById('btn-start-game').addEventListener('click', () => {
-    gameState.boardSize  = setupBoardSize;
-    gameState.difficulty = setupDifficulty;
-    showGameScreen(setupBoardSize, setupDifficulty);
-  });
-
   // ── 게임 플레이 화면 ──
   document.getElementById('btn-back-stage').addEventListener('click', () => {
-    showSetupScreen();
+    showStageScreen();
   });
 
   document.getElementById('btn-pause').addEventListener('click', () => {

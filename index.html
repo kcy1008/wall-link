@@ -37,7 +37,7 @@
           <button class="btn-mode btn-solo" id="btn-solo">
             <div class="mode-info">
               <span class="mode-title">게임 시작</span>
-              <span class="mode-desc">크기 · 난이도 선택</span>
+              <span class="mode-desc">STAGE 1 ~ STAGE 9</span>
             </div>
             <span class="mode-arrow" aria-hidden="true">▶</span>
           </button>
@@ -45,7 +45,7 @@
           <button class="btn-mode btn-multi" id="btn-records">
             <div class="mode-info">
               <span class="mode-title">내 기록</span>
-              <span class="mode-desc">5×5 ~ 15×15 · 개인 최고 기록</span>
+              <span class="mode-desc">스테이지별 최고 기록</span>
             </div>
             <span class="mode-arrow" aria-hidden="true">▶</span>
           </button>
@@ -63,53 +63,22 @@
       </div>
     </div>
 
-    <!-- ===== 게임 설정 화면 (크기 · 난이도 선택) ===== -->
-    <div id="screen-difficulty" class="screen">
-      <div class="setup-wrapper">
+    <!-- ===== 스테이지 선택 화면 ===== -->
+    <div id="screen-stage" class="screen">
+      <div class="stage-select-wrapper">
 
         <!-- 상단 헤더 -->
         <div class="screen-header">
           <button class="btn-back" id="btn-back-main" aria-label="메인으로 돌아가기">
             ◀ 뒤로
           </button>
-          <h2 class="screen-title">게임 설정</h2>
+          <h2 class="screen-title">스테이지 선택</h2>
           <div class="header-spacer" aria-hidden="true"></div>
         </div>
 
-        <!-- 1. 게임판 크기 선택 -->
-        <section class="setup-section" aria-labelledby="label-size">
-          <h3 class="setup-section-title" id="label-size">크기</h3>
-          <div class="size-btn-group" role="group" aria-label="게임판 크기 선택">
-            <button class="size-btn active" data-size="5"  aria-pressed="true">5×5</button>
-            <button class="size-btn"        data-size="7"  aria-pressed="false">7×7</button>
-            <button class="size-btn"        data-size="10" aria-pressed="false">10×10</button>
-          </div>
-        </section>
-
-        <!-- 2. 난이도 선택 -->
-        <section class="setup-section" aria-labelledby="label-diff">
-          <h3 class="setup-section-title" id="label-diff">난이도</h3>
-          <div class="diff-btn-group" role="group" aria-label="난이도 선택">
-            <button class="diff-btn active" data-difficulty="easy"   aria-pressed="true">쉬움</button>
-            <button class="diff-btn"        data-difficulty="normal" aria-pressed="false">보통</button>
-            <button class="diff-btn"        data-difficulty="hard"   aria-pressed="false">어려움</button>
-          </div>
-        </section>
-
-        <!-- 3. 개인 최고 기록 -->
-        <section class="setup-section" aria-labelledby="label-best">
-          <h3 class="setup-section-title" id="label-best">개인 최고 기록</h3>
-          <div class="best-time-area">
-            <span class="best-time-label">이 퍼즐 최고 기록</span>
-            <span class="best-time-display" id="best-time">--:--</span>
-          </div>
-        </section>
-
-        <!-- 하단 액션 버튼 -->
-        <div class="setup-actions">
-          <button class="btn-next-puzzle" id="btn-start-game">
-            <span class="next-puzzle-label">게임 시작</span>
-          </button>
+        <!-- 스테이지 그리드 -->
+        <div class="stage-grid" id="stage-grid" role="list" aria-label="스테이지 목록">
+          <!-- JS로 채워짐 -->
         </div>
 
       </div>
