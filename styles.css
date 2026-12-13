@@ -1,0 +1,1773 @@
+/* =====================================================
+   WALL LINK - styles.css
+   ===================================================== */
+
+/* ===== CSS 변수 (색상 체계) ===== */
+:root {
+  --bg:           #0d0d0f;
+  --board-bg:     #1a1a20;
+  --dot:          #8a8fa8;
+  --number:       #e8e8f0;
+  --wall:         #f0a830;
+  --wall-hover:   rgba(240, 168, 48, 0.4);
+  --x-mark:       #e05a5a;
+  --error:        #ff4444;
+  --accent:       #c8922a;
+  --text:         #d0d0e0;
+  --text-dim:     #6a6a80;
+
+  /* 난이도별 색상 */
+  --easy-color:   #5ab870;
+  --normal-color: #f0a830;
+  --hard-color:   #e0602a;
+}
+
+/* ===== 기본 초기화 ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== 배경 ===== */
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(circle, #252530 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-vignette {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse 85% 85% at center, transparent 25%, #0d0d0f 85%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ===== 화면 시스템 ===== */
+#app {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+}
+
+.screen {
+  display: none;
+  min-height: 100vh;
+}
+
+.screen.active {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =====================================================
+   메인 화면
+   ===================================================== */
+
+.main-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3rem;
+  padding: 3rem 2rem;
+  width: 100%;
+  max-width: 400px;
+  position: relative;
+}
+
+.main-wrapper::before,
+.main-wrapper::after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: rgba(200, 146, 42, 0.45);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.main-wrapper::before {
+  top: 0; left: 0;
+  border-width: 2px 0 0 2px;
+}
+
+.main-wrapper::after {
+  bottom: 0; right: 0;
+  border-width: 0 2px 2px 0;
+}
+
+/* ===== 로고 영역 ===== */
+.logo-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.logo-deco {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 90%;
+}
+
+.deco-line { flex: 1; height: 1px; }
+
+.top-deco .deco-line:first-child  { background: linear-gradient(to right, transparent, var(--accent)); }
+.top-deco .deco-line:last-child   { background: linear-gradient(to left,  transparent, var(--accent)); }
+.bottom-deco .deco-line:first-child { background: linear-gradient(to right, transparent, rgba(200,146,42,0.4)); }
+.bottom-deco .deco-line:last-child  { background: linear-gradient(to left,  transparent, rgba(200,146,42,0.4)); }
+
+.deco-mark {
+  font-size: 0.45rem;
+  color: var(--accent);
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+#logo {
+  font-size: clamp(2rem, 11vw, 4.6rem);
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  color: var(--wall);
+  text-shadow:
+    0 0 20px rgba(240, 168, 48, 0.45),
+    0 0 55px rgba(240, 168, 48, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+  animation: logoPulse 3.5s ease-in-out infinite;
+  user-select: none;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@keyframes logoPulse {
+  0%, 100% {
+    text-shadow:
+      0 0 18px rgba(240, 168, 48, 0.4),
+      0 0 40px rgba(240, 168, 48, 0.12),
+      0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+  50% {
+    text-shadow:
+      0 0 32px rgba(240, 168, 48, 0.75),
+      0 0 80px rgba(240, 168, 48, 0.3),
+      0 2px 6px rgba(0, 0, 0, 0.6);
+  }
+}
+
+#subtitle {
+  font-size: clamp(0.78rem, 2.5vw, 0.95rem);
+  letter-spacing: 0.65em;
+  color: var(--accent);
+  user-select: none;
+  font-weight: 400;
+}
+
+/* ===== 메인 메뉴 ===== */
+.main-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 310px;
+}
+
+.btn-mode {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.15rem 1.4rem;
+  border-radius: 2px;
+  cursor: pointer;
+  font-family: inherit;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease,
+              color 0.22s ease, background 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+  text-align: left;
+}
+
+.btn-mode:active {
+  transform: translateX(2px);
+  transition-duration: 0.06s;
+}
+
+.mode-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mode-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  line-height: 1;
+}
+
+.mode-desc {
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.mode-arrow {
+  font-size: 0.65rem;
+  flex-shrink: 0;
+  margin-left: 1rem;
+  opacity: 0.55;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.btn-mode:hover .mode-arrow {
+  transform: translateX(3px);
+  opacity: 0.9;
+}
+
+/* 혼자 하기 */
+.btn-solo {
+  background: linear-gradient(135deg, #b07820 0%, #c8922a 40%, #f0a830 100%);
+  border: 1px solid rgba(240, 168, 48, 0.75);
+  border-left: 3px solid #ffcc60;
+  color: #0a0a0c;
+  box-shadow: 0 0 24px rgba(240, 168, 48, 0.28), 0 4px 12px rgba(0,0,0,0.45);
+}
+
+.btn-solo .mode-title { color: #0a0a0c; }
+.btn-solo .mode-desc  { color: rgba(10,10,12,0.65); }
+.btn-solo .mode-arrow { color: rgba(10,10,12,0.55); }
+
+.btn-solo:hover {
+  background: linear-gradient(135deg, #c8922a 0%, #e0a030 40%, #ffbe50 100%);
+  border-color: rgba(240, 168, 48, 0.9);
+  border-left-color: #ffe080;
+  box-shadow: 0 0 40px rgba(240, 168, 48, 0.45), 0 4px 18px rgba(0,0,0,0.5);
+  transform: translateX(5px);
+}
+
+/* 친구와 대결 */
+.btn-multi {
+  background: rgba(18, 18, 24, 0.92);
+  border: 1px solid rgba(200, 146, 42, 0.4);
+  border-left: 3px solid rgba(240, 168, 48, 0.55);
+  color: var(--number);
+}
+
+.btn-multi::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -130%;
+  width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(240,168,48,0.1), transparent);
+  transition: left 0.45s ease;
+  pointer-events: none;
+}
+
+.btn-multi:hover {
+  border-color: rgba(240, 168, 48, 0.75);
+  border-left-color: var(--wall);
+  color: var(--wall);
+  transform: translateX(5px);
+  box-shadow: -4px 0 0 rgba(240,168,48,0.55), 0 0 18px rgba(240,168,48,0.1);
+}
+
+.btn-multi:hover::after { left: 150%; }
+
+/* 보조 메뉴 */
+.sub-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.sub-sep {
+  color: var(--text-dim);
+  font-size: 0.65rem;
+  opacity: 0.4;
+  user-select: none;
+}
+
+.btn-sub {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(175, 175, 200, 0.9);
+  padding: 0.65rem 0.9rem;
+  transition: color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 2px;
+}
+
+.btn-sub:hover { color: var(--number); }
+
+
+/* =====================================================
+   게임 설정 화면 (크기 · 난이도 선택)
+   ===================================================== */
+
+/* 화면 전체 래퍼 */
+.setup-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  padding: 2rem 1.5rem 2.5rem;
+  gap: 0;
+}
+
+/* 각 설정 섹션 */
+.setup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.2rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* 섹션 제목 */
+.setup-section-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: rgba(170, 170, 198, 0.92);
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* ── 크기 버튼 5개 (가로 배열) ── */
+.size-btn-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+}
+
+.size-btn {
+  padding: 0.55rem 0.2rem;
+  font-size: clamp(0.58rem, 2vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0;
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  color: rgba(175, 175, 205, 0.88);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.size-btn:hover {
+  color: var(--number);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.size-btn.active {
+  color: var(--wall);
+  border-color: var(--wall);
+  background: rgba(240, 168, 48, 0.12);
+}
+
+.size-btn:active { opacity: 0.75; }
+
+/* ── 난이도 버튼 3개 (가로 배열) ── */
+.diff-btn-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.diff-btn {
+  padding: 0.7rem 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+  color: rgba(175, 175, 205, 0.88);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.diff-btn:hover {
+  color: var(--number);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* 각 난이도 활성화 색상 */
+.diff-btn[data-difficulty="easy"].active {
+  color: var(--easy-color);
+  border-color: var(--easy-color);
+  background: rgba(90, 184, 112, 0.12);
+}
+
+.diff-btn[data-difficulty="normal"].active {
+  color: var(--normal-color);
+  border-color: var(--normal-color);
+  background: rgba(240, 168, 48, 0.12);
+}
+
+.diff-btn[data-difficulty="hard"].active {
+  color: var(--hard-color);
+  border-color: var(--hard-color);
+  background: rgba(224, 96, 42, 0.12);
+}
+
+.diff-btn:active { opacity: 0.75; }
+
+/* ── 진행도 영역 ── */
+.best-time-area {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.best-time-label {
+  font-size: 0.78rem;
+  color: rgba(180, 185, 210, 0.5);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.best-time-display {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', 'Consolas', monospace;
+  letter-spacing: 0.06em;
+  color: var(--setup-accent, var(--wall));
+  transition: color 0.3s;
+}
+
+/* ── 하단 액션 버튼 ── */
+.setup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 1.5rem;
+}
+
+/* 다음 퍼즐: 가장 눈에 띄는 주요 버튼 */
+.btn-next-puzzle {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1.1rem 1.5rem;
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1a1409;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-next-puzzle::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+
+.btn-next-puzzle:hover::after { left: 160%; }
+
+.btn-next-puzzle:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(240, 168, 48, 0.35);
+}
+
+.btn-next-puzzle:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.next-puzzle-label {
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+/* =====================================================
+   스테이지 선택 화면
+   ===================================================== */
+.stage-select-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  padding: 2rem 1.5rem 2.5rem;
+  gap: 0;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 1rem 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  color: rgba(175, 175, 205, 0.88);
+  transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  min-height: 90px;
+  position: relative;
+}
+
+.stage-card:not(:disabled):hover {
+  border-color: var(--card-accent, var(--wall));
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+.stage-card:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.stage-card.cleared {
+  border-color: var(--card-accent, var(--wall));
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.stage-card.locked {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.stage-num {
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: var(--card-accent, var(--wall));
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.stage-info {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: rgba(200, 205, 230, 0.8);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.stage-best {
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.06em;
+  color: var(--card-accent, var(--wall));
+  margin-top: 0.1rem;
+}
+
+.stage-lock {
+  font-size: 1rem;
+  margin-top: 0.1rem;
+  opacity: 0.6;
+}
+
+/* =====================================================
+   전체 클리어 화면 (all-clear overlay)
+   ===================================================== */
+.all-clear-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  z-index: 999;
+  animation: win-fade-in 0.35s ease;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.all-clear-box {
+  background: #15151f;
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.8rem 1.6rem 1.6rem;
+  box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7), 0 0 40px rgba(240, 168, 48, 0.08);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.ac-trophy {
+  font-size: 3rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 12px rgba(240, 168, 48, 0.6));
+  animation: trophy-bounce 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes trophy-bounce {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-6px); }
+}
+
+.ac-title {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--wall);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.ac-count {
+  font-size: 1rem;
+  font-weight: 800;
+  color: rgba(190, 195, 220, 0.6);
+  letter-spacing: 0.08em;
+}
+
+.ac-newrecord {
+  font-size: 0.72rem;
+}
+
+/* 합계 기록 */
+.ac-total-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  background: rgba(240, 168, 48, 0.08);
+  border: 1px solid rgba(240, 168, 48, 0.25);
+  border-radius: 10px;
+  padding: 0.7rem 1.4rem;
+  width: 100%;
+}
+
+.ac-total-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(240, 168, 48, 0.65);
+  text-transform: uppercase;
+}
+
+.ac-total-time {
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  color: var(--wall);
+}
+
+/* 스테이지별 기록 목록 */
+.ac-records {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ac-stage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ac-stage-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ac-stage-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(200, 205, 230, 0.85);
+  letter-spacing: 0.04em;
+}
+
+.ac-stage-sub {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: rgba(160, 165, 190, 0.5);
+  margin-left: 0.3rem;
+}
+
+.ac-stage-time {
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.05em;
+  color: var(--number);
+}
+
+/* 버튼 그룹 */
+.ac-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+
+#ac-btn-retry {
+  width: 100%;
+  padding: 0.8rem;
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  border-radius: 8px;
+  color: #1a1409;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+#ac-btn-retry:hover { opacity: 0.88; }
+
+#ac-btn-stages {
+  width: 100%;
+  padding: 0.7rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: rgba(190, 195, 220, 0.85);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+#ac-btn-stages:hover { background: rgba(255, 255, 255, 0.09); }
+
+/* ── 스테이지 선택 화면 전체 클리어 배너 ── */
+.all-clear-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  background: rgba(240, 168, 48, 0.1);
+  border: 1px solid rgba(240, 168, 48, 0.3);
+  border-radius: 10px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.acb-trophy { font-size: 1.1rem; }
+
+.acb-text {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--wall);
+  flex: 1;
+}
+
+.acb-time {
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.06em;
+  color: var(--number);
+}
+
+.acb-view {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.3rem 0.7rem;
+  background: rgba(240, 168, 48, 0.15);
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 20px;
+  color: var(--wall);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.acb-view:hover { background: rgba(240, 168, 48, 0.25); }
+
+/* =====================================================
+   클리어 오버레이 — 스테이지 모드 추가 스타일
+   ===================================================== */
+.win-new-record {
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #f0a830;
+  text-transform: uppercase;
+  animation: newrec-pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes newrec-pulse {
+  from { opacity: 0.7; }
+  to   { opacity: 1; }
+}
+
+.win-times {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  padding: 0.7rem 1rem;
+}
+
+.win-time-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.win-time-label {
+  font-size: 0.72rem;
+  color: rgba(180, 185, 210, 0.55);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.win-time-val {
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.06em;
+  color: var(--number);
+}
+
+/* 상단 헤더 */
+.screen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 2rem;
+}
+
+/* ── 뒤로가기 버튼 (전 화면 공통 · 고정 위치) ── */
+.btn-back {
+  position: fixed;
+  top: 30px;
+  left: 40px;
+  z-index: 200;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  padding: 0.65rem 1rem;
+  transition: color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  line-height: 1;
+}
+
+.btn-back:hover { color: var(--wall); }
+
+/* 고정 버튼이 플로우에서 빠진 자리를 채워 제목·HUD 타이틀을 균형 있게 유지 */
+.screen-header::before,
+.game-hud::before {
+  content: '';
+  flex-shrink: 0;
+  display: block;
+  min-width: 60px;
+}
+
+.screen-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.header-spacer { min-width: 60px; }
+
+/* =====================================================
+   게임 플레이 화면
+   ===================================================== */
+
+/* 게임 화면은 가운데 정렬 대신 꽉 채움 */
+#screen-game.active {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
+
+/* 전체 게임 레이아웃: 상단 HUD + 게임판 + 하단 컨트롤 */
+.game-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* ── 상단 HUD ── */
+.game-hud {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  background: rgba(10, 10, 13, 0.97);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  position: relative;
+  z-index: 10;
+}
+
+/* HUD 가운데: 난이도·스테이지 + 타이머 */
+.hud-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.hud-label {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--stage-accent, var(--wall));
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hud-timer {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--number);
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', 'Consolas', monospace;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+/* HUD 오른쪽: 도움말 + 일시정지 묶음 */
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* 게임 화면 내 "?" 버튼 */
+.btn-hud-help {
+  min-width: 36px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  color: rgba(190, 195, 220, 0.75);
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-hud-help:hover {
+  color: var(--wall);
+  border-color: rgba(240, 168, 48, 0.55);
+}
+
+/* 일시정지 버튼 */
+.btn-pause {
+  min-width: 40px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 50%;
+  color: var(--text);
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-pause:hover {
+  color: var(--wall);
+  border-color: rgba(240, 168, 48, 0.65);
+}
+
+.pause-icon { line-height: 1; }
+
+/* ── 게임판 영역 ── */
+.board-area {
+  flex: 1;
+  min-height: 0;    /* flex 축소 허용 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  overflow: hidden;
+  touch-action: none; /* 추후 pan/zoom 터치 이벤트 처리를 위해 브라우저 기본 제스처 차단 */
+}
+
+/* 게임판 컨테이너: 1:1 비율 유지하면서 양방향 맞춤 */
+.board-container {
+  aspect-ratio: 1;
+  height: 100%;
+  max-width: 100%;
+  position: relative;
+}
+
+.board-container svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  /* 텍스트 선택 방지 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── SVG 게임판 요소 ── */
+
+/* 꼭짓점 점 */
+.dot {
+  fill: var(--dot);
+  pointer-events: none;
+}
+
+/* 안내선 (벽을 놓을 수 있는 위치 표시) */
+.guide-h,
+.guide-v {
+  stroke: rgba(120, 128, 160, 0.18);
+  stroke-width: 0.8;
+  stroke-dasharray: 2.5 2.5;
+  pointer-events: none;
+}
+
+/* 셀 숫자 */
+.cell-number {
+  fill: var(--number);
+  font-weight: 700;
+  font-family: 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  pointer-events: none;
+  transition: fill 0.2s ease;
+}
+
+/* 설치된 벽 */
+.wall-h,
+.wall-v {
+  stroke: var(--wall);
+  stroke-linecap: round;
+  pointer-events: none;
+  /* 솟아오르는 느낌의 그림자 (이후 애니메이션 단계에서 확장) */
+  filter: drop-shadow(0 0 3px rgba(240, 168, 48, 0.5));
+}
+
+/* X 표시 */
+.xmark-seg {
+  stroke: var(--x-mark);
+  stroke-linecap: round;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* hover 미리보기 */
+.edge-hover {
+  stroke: var(--wall-hover);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* 클릭 히트박스 (투명, 조작은 이후 단계에서 연결) */
+.hit-h,
+.hit-v {
+  stroke: transparent;
+  stroke-width: 12;   /* 충분한 클릭 영역 */
+  fill: none;
+  cursor: pointer;
+}
+
+/* ── 하단 컨트롤 ── */
+.game-controls {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1vw, 6px);
+  padding: clamp(0.6rem, 2vw, 1rem);
+  background: #1D1D28;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: nowrap;
+}
+
+/* 컨트롤 버튼 공통 */
+.ctrl-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.2rem, 0.8vw, 0.4rem);
+  flex: 1;
+  aspect-ratio: 1;
+  max-width: 72px;
+  background: #2A2A38;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  color: #D5D5E0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
+  -webkit-tap-highlight-color: transparent;
+  flex-shrink: 1;
+}
+
+.ctrl-btn:hover {
+  color: var(--number);
+  border-color: rgba(255, 255, 255, 0.28);
+  background: #35354A;
+}
+
+.ctrl-btn:active {
+  transform: scale(0.94);
+  transition-duration: 0.06s;
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* 아이콘 */
+.ctrl-icon {
+  font-size: clamp(1rem, 4.1vw, 1.65rem);
+  line-height: 1;
+  display: block;
+}
+
+/* 라벨 */
+.ctrl-label {
+  font-size: clamp(0.6rem, 2.2vw, 0.875rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 벽 모드 활성화 */
+.ctrl-wall.active {
+  color: var(--wall);
+  border-color: rgba(240, 168, 48, 0.55);
+  background: rgba(240, 168, 48, 0.1);
+}
+
+/* X 표시 모드 활성화 */
+.ctrl-xmark.active {
+  color: var(--x-mark);
+  border-color: rgba(224, 90, 90, 0.55);
+  background: rgba(224, 90, 90, 0.1);
+}
+
+/* 힌트·오류 버튼 — 남은 횟수 라벨을 작게 표시 */
+#ctrl-hint .ctrl-label,
+#ctrl-check .ctrl-label {
+  font-size: clamp(0.52rem, 1.9vw, 0.76rem);
+  letter-spacing: 0.01em;
+}
+
+/* 오류 확인 토스트 */
+.check-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
+  z-index: 1000;
+  padding: 0.55rem 1.1rem;
+  border-radius: 2rem;
+  font-size: clamp(0.78rem, 2.6vw, 0.95rem);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+.check-toast-good {
+  background: rgba(90, 184, 112, 0.18);
+  border: 1px solid rgba(90, 184, 112, 0.5);
+  color: #7de89a;
+}
+.check-toast-bad {
+  background: rgba(255, 82, 82, 0.15);
+  border: 1px solid rgba(255, 82, 82, 0.45);
+  color: #ff8080;
+}
+.check-toast-neutral {
+  background: rgba(160, 160, 180, 0.15);
+  border: 1px solid rgba(160, 160, 180, 0.35);
+  color: #b0b0c8;
+}
+.check-toast-hide {
+  opacity: 0;
+}
+
+/* 초기화 버튼 */
+.ctrl-reset:hover {
+  color: var(--error);
+  border-color: rgba(255, 68, 68, 0.5);
+  background: rgba(255, 68, 68, 0.06);
+}
+
+/* 버튼 구분선 */
+.ctrl-sep {
+  width: 1px;
+  height: clamp(26px, 6vw, 44px);
+  background: rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  margin: 0 clamp(2px, 0.5vw, 4px);
+}
+
+/* =====================================================
+   스테이지 선택 화면
+   ===================================================== */
+
+
+/* =====================================================
+   반응형 (모바일)
+   ===================================================== */
+@media (max-width: 480px) {
+  .btn-back {
+    top: 16px;
+    left: 16px;
+    font-size: 1rem;
+  }
+
+  .main-wrapper {
+    gap: 2.5rem;
+    padding: 2.5rem 1.5rem;
+  }
+
+  .main-menu { max-width: 280px; }
+  .mode-title { font-size: 0.95rem; }
+  .mode-desc  { font-size: 0.68rem; }
+
+  .difficulty-wrapper { padding: 2rem 1rem; }
+  .card-name  { font-size: 1.25rem; }
+  .mini-grid  { width: 60px; height: 60px; }
+
+  /* ctrl-btn/icon/label/sep: clamp()로 자동 비례 조정 — 별도 오버라이드 불필요 */
+}
+
+/* =====================================================
+   STEP 8 — 성공 오버레이
+   ===================================================== */
+/* =====================================================
+   게임 방법 팝업
+   ===================================================== */
+#howto-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 997;
+  animation: win-fade-in 0.25s ease;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.howto-box {
+  background: #15151f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.7);
+  /* 모바일 최대 높이 처리 */
+  max-height: calc(100vh - 2rem);
+}
+
+.howto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.2rem 1.4rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.howto-title {
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--wall);
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.howto-close {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  color: rgba(190, 195, 220, 0.7);
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.howto-close:hover {
+  color: #e06060;
+  border-color: rgba(224, 96, 96, 0.5);
+}
+
+/* 스크롤 가능한 콘텐츠 영역 */
+.howto-content {
+  overflow-y: auto;
+  flex: 1;
+  padding: 1rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+/* 규칙 목록 */
+.howto-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.howto-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rule-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(200, 205, 230, 0.9);
+  letter-spacing: 0.03em;
+}
+
+.rule-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: rgba(240, 168, 48, 0.2);
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--wall);
+  flex-shrink: 0;
+}
+
+.rule-examples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.rule-ex {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 0.5rem 0.3rem 0.4rem;
+}
+
+.rule-ex svg {
+  width: 100%;
+  max-width: 110px;
+  height: auto;
+}
+
+.ex-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(160, 165, 190, 0.6);
+  text-align: center;
+}
+
+.ex-label.good { color: #5ab870; }
+.ex-label.bad  { color: #e06060; }
+
+/* 조작 방법 */
+.howto-controls {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 1rem;
+}
+
+.howto-ctrl-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: rgba(170, 175, 205, 0.7);
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.howto-ctrl-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+
+.ctrl-key {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--wall);
+  min-width: 70px;
+  flex-shrink: 0;
+}
+
+.ctrl-desc {
+  font-size: 0.78rem;
+  color: rgba(190, 195, 220, 0.8);
+}
+
+/* 힌트·오류 확인 팁 섹션 */
+.howto-tips {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.howto-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.howto-tip-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(220, 225, 240, 0.95);
+}
+
+.howto-tip-desc {
+  font-size: 0.76rem;
+  color: rgba(175, 180, 205, 0.8);
+  line-height: 1.5;
+}
+
+.howto-tip-note {
+  font-size: 0.73rem;
+  color: rgba(150, 155, 185, 0.7);
+  text-align: center;
+  padding-top: 0.2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* 확인 버튼 */
+.howto-confirm {
+  width: 100%;
+  padding: 0.9rem;
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  border-radius: 0 0 14px 14px;
+  color: #1a1409;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+.howto-confirm:hover { opacity: 0.9; }
+
+/* =====================================================
+   일시정지 오버레이
+   ===================================================== */
+#pause-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 퍼즐판 완전히 가림 — 불투명 배경 */
+  background: rgba(10, 10, 18, 0.97);
+  backdrop-filter: blur(8px);
+  z-index: 998;
+  animation: win-fade-in 0.2s ease;
+}
+
+.pause-box {
+  background: #1a1a28;
+  border: 1px solid rgba(140, 180, 255, 0.28);
+  border-radius: 14px;
+  padding: 2.2rem 2.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+  min-width: 240px;
+}
+
+.pause-title {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: rgba(200, 215, 255, 0.92);
+  text-transform: uppercase;
+}
+
+.pause-time {
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.08em;
+  color: var(--number);
+}
+
+.pause-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.pause-btns button {
+  width: 100%;
+  padding: 0.7rem 1.4rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#pause-resume {
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  color: #1a1409;
+}
+
+#pause-resume:hover {
+  background: linear-gradient(135deg, #f4b840 0%, #d49a30 100%);
+}
+
+#pause-restart,
+#pause-stages {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(190, 195, 220, 0.88);
+}
+
+#pause-restart:hover,
+#pause-stages:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* 일시정지 버튼 비활성화 상태 */
+#btn-pause:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+#win-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(5px);
+  z-index: 999;
+  animation: win-fade-in 0.3s ease;
+}
+
+@keyframes win-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.win-box {
+  background: #1a1a28;
+  border: 1px solid rgba(240, 168, 48, 0.45);
+  border-radius: 14px;
+  padding: 2.2rem 2.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(240, 168, 48, 0.1);
+}
+
+.win-title {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--wall);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 20px rgba(240, 168, 48, 0.45);
+}
+
+
+.win-btns {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.win-btns button {
+  padding: 0.65rem 1.4rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #2A2A38;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.win-btns button:hover {
+  background: rgba(240, 168, 48, 0.15);
+  border-color: rgba(240, 168, 48, 0.45);
+  color: var(--wall);
+}
+
+/* =====================================================
+   접근성: 모션 감소 선호
+   ===================================================== */
+@media (prefers-reduced-motion: reduce) {
+  #logo {
+    animation: none;
+    text-shadow: 0 0 20px rgba(240,168,48,0.45), 0 2px 6px rgba(0,0,0,0.6);
+  }
+
+  .btn-mode, .btn-mode::after,
+  .btn-sub,
+  .difficulty-card, .difficulty-card::after {
+    transition: none;
+  }
+}
