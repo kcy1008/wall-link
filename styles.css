@@ -329,13 +329,6 @@ body {
 
 .btn-sub:hover { color: var(--number); }
 
-.btn-sub.btn-sound {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.sound-icon { font-size: 0.85rem; line-height: 1; }
 
 /* =====================================================
    게임 설정 화면 (크기 · 난이도 선택)
