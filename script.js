@@ -902,6 +902,7 @@ function _handleClick(clientX, clientY) {
 
 // ─── 실행 취소 / 다시 실행 ────────────────────────────
 function _undoEdge() {
+  if (_paused || _solved) return;
   if (_histIdx < 0) return;
   const { type, r, c, oldState } = _history[_histIdx--];
   if (type === 'h') hEdges[r][c] = oldState;
@@ -912,6 +913,7 @@ function _undoEdge() {
 }
 
 function _redoEdge() {
+  if (_paused || _solved) return;
   if (_histIdx >= _history.length - 1) return;
   const { type, r, c, newState } = _history[++_histIdx];
   if (type === 'h') hEdges[r][c] = newState;
@@ -919,6 +921,7 @@ function _redoEdge() {
   _renderEdge(type, r, c);
   _updateNeighborStatus(type, r, c);
   _updateHoverPreview();
+  _checkWin();
 }
 
 // ─── 게임판 초기화 ────────────────────────────────────
@@ -1276,9 +1279,6 @@ function _showAllClear(progress) {
     ? '<div class="win-new-record ac-newrecord">STAGE 9 · NEW RECORD!</div>'
     : '';
 
-  // 이번 STAGE 9 기록
-  const s9BestStr = isNewRecord ? timeStr : prevBest;
-
   const ov = document.createElement('div');
   ov.id = 'win-overlay';
   ov.className = 'all-clear-overlay';
@@ -1537,6 +1537,11 @@ function _hideHowTo() {
 // 스테이지 선택 화면 — 렌더링 및 화면 전환
 // =====================================================
 function showStageScreen() {
+  // 게임 중 뒤로 가기 시 타이머·일시정지 상태 정리
+  timerStop();
+  _hidePause();
+  _solved = false;
+
   const grid = document.getElementById('stage-grid');
   grid.innerHTML = '';
 
@@ -1643,7 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 탭 전환 / 창 최소화 시 자동 일시정지
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !_paused && _isPausable()) showPause();
+    if (document.hidden && !_paused && _isPausable() && !document.getElementById('howto-overlay')) showPause();
   });
 
   document.getElementById('ctrl-wall' ).addEventListener('click', () => _setMode('wall'));

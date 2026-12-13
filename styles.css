@@ -863,14 +863,6 @@ body {
 /* =====================================================
    클리어 오버레이 — 스테이지 모드 추가 스타일
    ===================================================== */
-.win-subtitle {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: rgba(200, 205, 230, 0.7);
-  letter-spacing: 0.04em;
-  margin-top: -0.3rem;
-}
-
 .win-new-record {
   font-size: 0.75rem;
   font-weight: 900;
@@ -1660,13 +1652,6 @@ body {
   text-shadow: 0 0 20px rgba(240, 168, 48, 0.45);
 }
 
-.win-time {
-  font-size: 2.4rem;
-  font-weight: 800;
-  color: var(--number);
-  letter-spacing: 0.08em;
-  margin: 0.1rem 0 0.6rem;
-}
 
 .win-btns {
   display: flex;
