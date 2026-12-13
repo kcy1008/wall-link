@@ -1325,6 +1325,152 @@ function _hidePause() {
 }
 
 // =====================================================
+// 게임 방법 팝업
+// =====================================================
+let _howtoGameWasRunning = false; // howto 오픈 시 타이머 작동 여부
+
+function showHowTo() {
+  if (document.getElementById('howto-overlay')) return; // 이미 열려있음
+
+  // 게임 중이면 타이머만 조용히 정지 (pause 오버레이 없이)
+  _howtoGameWasRunning = timerState.running && !_paused && !_solved;
+  if (_howtoGameWasRunning) timerStop();
+
+  // 최초 확인 기록
+  try { localStorage.setItem('walllink_howto_seen', '1'); } catch {}
+
+  const G = '#686890'; // 점 색
+  const W = 5;         // wall stroke-width
+  const DR = 3;        // dot radius
+
+  // 공통 3×3 도트 그리드 (110×110 viewBox, 간격 40, 패딩 15)
+  function dots(extra) {
+    const pts = [[15,15],[55,15],[95,15],[15,55],[55,55],[95,55],[15,95],[55,95],[95,95]];
+    return pts.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="${DR}" fill="${G}"/>`).join('') + (extra||'');
+  }
+  function wall(x1,y1,x2,y2,c) {
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${W}" stroke-linecap="round"/>`;
+  }
+  function num(x,y,n,c) {
+    return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="${c}" font-size="17" font-weight="800" font-family="'Courier New',monospace">${n}</text>`;
+  }
+  function svg(content) {
+    return `<svg viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
+  }
+
+  // 규칙 1 — 숫자만큼 선 그리기
+  const r1Good = svg(dots() +
+    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') +  // top + right of cell(0,0)
+    num(35,35,'2','#5ab870'));
+  const r1Bad = svg(dots() +
+    wall(15,15,55,15,'#e06060') + wall(55,15,55,55,'#e06060') + wall(15,55,55,55,'#e06060') + // 3 walls
+    num(35,35,'2','#e06060'));
+
+  // 규칙 2 — 하나의 닫힌 고리
+  const r2Good = svg(dots() +
+    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') +
+    wall(15,55,55,55,'#5ab870') + wall(15,15,15,55,'#5ab870')); // 4 walls = closed square
+  const r2Bad = svg(dots() +
+    wall(15,15,55,15,'#e06060') + wall(55,15,55,55,'#e06060') +
+    wall(15,55,55,55,'#e06060')); // 3 walls open (missing left → open ends)
+
+  // 규칙 3 — 갈라지거나 교차 금지
+  const r3Good = svg(dots() +
+    wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870')); // L-corner at (55,55)
+  const r3Bad = svg(dots() +
+    wall(15,55,55,55,'#e06060') + wall(55,55,95,55,'#e06060') + wall(55,15,55,55,'#e06060') + // T-junction
+    `<circle cx="55" cy="55" r="6" fill="none" stroke="#e06060" stroke-width="2"/>`); // highlight branch point
+
+  // 규칙 4 — 빈칸은 제한 없음
+  const r4Good = svg(dots() +
+    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870') + // 3 walls
+    `<text x="35" y="80" text-anchor="middle" fill="#5ab870" font-size="10" font-weight="700">제한 없음</text>`);
+  const r4Num = svg(dots() +
+    wall(55,15,55,55,'#f0a830') +   // 1 wall
+    num(35,35,'1','#f0a830') +      // "1" at cell(0,0)
+    `<text x="35" y="80" text-anchor="middle" fill="#f0a830" font-size="10" font-weight="700">숫자 = 선 개수</text>`);
+
+  function rule(no, text, good, bad, badLabel) {
+    return `
+      <div class="howto-rule">
+        <div class="rule-title"><span class="rule-no">${no}</span>${text}</div>
+        <div class="rule-examples">
+          <div class="rule-ex">
+            ${good}
+            <div class="ex-label good">올바른 예</div>
+          </div>
+          <div class="rule-ex">
+            ${bad}
+            <div class="ex-label bad">${badLabel || '잘못된 예'}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const ov = document.createElement('div');
+  ov.id = 'howto-overlay';
+  ov.innerHTML = `
+    <div class="howto-box" role="dialog" aria-modal="true" aria-label="게임 방법">
+      <div class="howto-header">
+        <h2 class="howto-title">게임 방법</h2>
+        <button class="howto-close" id="howto-close" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="howto-content">
+        <div class="howto-rules">
+          ${rule(1, '숫자만큼 선을 그어주세요.', r1Good, r1Bad, '선이 너무 많음')}
+          ${rule(2, '모든 선이 하나의 닫힌 고리를 이뤄야 합니다.', r2Good, r2Bad, '고리가 열려 있음')}
+          ${rule(3, '선이 갈라지거나 교차하면 안 됩니다.', r3Good, r3Bad, '한 점에서 갈라짐')}
+          <div class="howto-rule">
+            <div class="rule-title"><span class="rule-no">4</span>빈칸은 선 개수 제한이 없습니다.</div>
+            <div class="rule-examples">
+              <div class="rule-ex">${r4Num}<div class="ex-label" style="color:var(--wall)">숫자 있는 칸</div></div>
+              <div class="rule-ex">${r4Good}<div class="ex-label good">빈 칸 (자유)</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="howto-controls">
+          <div class="howto-ctrl-title">조작 방법</div>
+          <div class="howto-ctrl-grid">
+            <div class="ctrl-row">
+              <span class="ctrl-key">🖱 클릭</span>
+              <span class="ctrl-desc">선 그리기 / 지우기</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-key">👆 탭</span>
+              <span class="ctrl-desc">선 그리기 / 지우기</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-key">▬ / ✕</span>
+              <span class="ctrl-desc">벽·X표시 모드 전환</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-key">↩ ↪</span>
+              <span class="ctrl-desc">실행 취소 / 다시 실행</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="howto-confirm" id="howto-confirm">확인</button>
+    </div>`;
+  document.body.appendChild(ov);
+
+  document.getElementById('howto-close').addEventListener('click', _hideHowTo);
+  document.getElementById('howto-confirm').addEventListener('click', _hideHowTo);
+  ov.addEventListener('click', e => { if (e.target === ov) _hideHowTo(); });
+}
+
+function _hideHowTo() {
+  document.getElementById('howto-overlay')?.remove();
+  if (_howtoGameWasRunning && !_paused && !_solved) {
+    timerStart();
+    _howtoGameWasRunning = false;
+  }
+}
+
+// =====================================================
 // 스테이지 선택 화면 — 렌더링 및 화면 전환
 // =====================================================
 function showStageScreen() {
@@ -1402,6 +1548,11 @@ document.addEventListener('DOMContentLoaded', () => {
     else         showPause();
   });
 
+  // 메인 화면 게임 방법 버튼
+  document.getElementById('btn-howto').addEventListener('click', () => showHowTo());
+  // 게임 화면 게임 방법 버튼
+  document.getElementById('btn-howto-game').addEventListener('click', () => showHowTo());
+
   // 탭 전환 / 창 최소화 시 자동 일시정지
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && !_paused && _isPausable()) showPause();
@@ -1414,6 +1565,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('ctrl-hint' ).addEventListener('click', () => console.log('힌트'));
   document.getElementById('ctrl-check').addEventListener('click', () => console.log('오류 확인'));
   document.getElementById('ctrl-reset').addEventListener('click', () => _resetBoard());
+
+  // 최초 접속 시 자동으로 게임 방법 표시
+  try {
+    if (!localStorage.getItem('walllink_howto_seen')) showHowTo();
+  } catch {}
 
   console.log('WALL LINK 스크립트 로드 완료');
 });

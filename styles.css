@@ -811,6 +811,38 @@ body {
   line-height: 1;
 }
 
+/* HUD 오른쪽: 도움말 + 일시정지 묶음 */
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* 게임 화면 내 "?" 버튼 */
+.btn-hud-help {
+  min-width: 36px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  color: rgba(190, 195, 220, 0.75);
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-hud-help:hover {
+  color: var(--wall);
+  border-color: rgba(240, 168, 48, 0.55);
+}
+
 /* 일시정지 버튼 */
 .btn-pause {
   min-width: 40px;
@@ -1056,6 +1088,222 @@ body {
 /* =====================================================
    STEP 8 — 성공 오버레이
    ===================================================== */
+/* =====================================================
+   게임 방법 팝업
+   ===================================================== */
+#howto-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 997;
+  animation: win-fade-in 0.25s ease;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.howto-box {
+  background: #15151f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.7);
+  /* 모바일 최대 높이 처리 */
+  max-height: calc(100vh - 2rem);
+}
+
+.howto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.2rem 1.4rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.howto-title {
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--wall);
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.howto-close {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  color: rgba(190, 195, 220, 0.7);
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.howto-close:hover {
+  color: #e06060;
+  border-color: rgba(224, 96, 96, 0.5);
+}
+
+/* 스크롤 가능한 콘텐츠 영역 */
+.howto-content {
+  overflow-y: auto;
+  flex: 1;
+  padding: 1rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+/* 규칙 목록 */
+.howto-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.howto-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rule-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(200, 205, 230, 0.9);
+  letter-spacing: 0.03em;
+}
+
+.rule-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: rgba(240, 168, 48, 0.2);
+  border: 1px solid rgba(240, 168, 48, 0.4);
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--wall);
+  flex-shrink: 0;
+}
+
+.rule-examples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.rule-ex {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 0.5rem 0.3rem 0.4rem;
+}
+
+.rule-ex svg {
+  width: 100%;
+  max-width: 110px;
+  height: auto;
+}
+
+.ex-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(160, 165, 190, 0.6);
+  text-align: center;
+}
+
+.ex-label.good { color: #5ab870; }
+.ex-label.bad  { color: #e06060; }
+
+/* 조작 방법 */
+.howto-controls {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 1rem;
+}
+
+.howto-ctrl-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: rgba(170, 175, 205, 0.7);
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.howto-ctrl-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+
+.ctrl-key {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--wall);
+  min-width: 70px;
+  flex-shrink: 0;
+}
+
+.ctrl-desc {
+  font-size: 0.78rem;
+  color: rgba(190, 195, 220, 0.8);
+}
+
+/* 확인 버튼 */
+.howto-confirm {
+  width: 100%;
+  padding: 0.9rem;
+  background: linear-gradient(135deg, #f0a830 0%, #c8922a 100%);
+  border: none;
+  border-radius: 0 0 14px 14px;
+  color: #1a1409;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+.howto-confirm:hover { opacity: 0.9; }
+
 /* =====================================================
    일시정지 오버레이
    ===================================================== */
