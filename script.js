@@ -1437,12 +1437,40 @@ function showHowTo() {
     return `<svg viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
   }
 
-  // ── 목표 SVG: 완성된 작은 고리 (2×2 칸) ──
-  const goalSvg = svg(dots() +
-    wall(15,15,55,15,'#5ab870') + wall(55,15,95,15,'#5ab870') +
-    wall(95,15,95,55,'#5ab870') + wall(95,55,95,95,'#5ab870') +
-    wall(95,95,55,95,'#5ab870') + wall(55,95,15,95,'#5ab870') +
-    wall(15,95,15,55,'#5ab870') + wall(15,55,15,15,'#5ab870'));
+  // ── 목표 SVG: 4×4 칸 그리드 — 실제 게임처럼 구불구불한 고리 ──
+  // 도트: 15,40,65,90,115 (간격 25, viewBox 130×130)
+  function dots5() {
+    const pos = [15,40,65,90,115];
+    return pos.flatMap(y => pos.map(x =>
+      `<circle cx="${x}" cy="${y}" r="${DR}" fill="${G}"/>`
+    )).join('');
+  }
+  function svg5(c) {
+    return `<svg viewBox="0 0 130 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${c}</svg>`;
+  }
+  function g5(x1,y1,x2,y2) { // 초록 벽선
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5ab870" stroke-width="3.5" stroke-linecap="round"/>`;
+  }
+  function n5(col,row,n) { // 셀 숫자 (col·row = 0-based)
+    return `<text x="${15+col*25+12.5}" y="${15+row*25+12.5}" text-anchor="middle" dominant-baseline="central" fill="rgba(240,168,48,0.9)" font-size="12" font-weight="800" font-family="'Courier New',monospace">${n}</text>`;
+  }
+
+  // 루프 경로 (16개 엣지, 닫힌 고리):
+  // (15,15)→(65,15) → (65,40)→(115,40) → (115,90)→(90,90)
+  // → (90,115)→(15,115) → (15,15)로 복귀
+  const goalSvg = svg5(dots5() +
+    g5(15,15,40,15) + g5(40,15,65,15) +          // 상단 좌측 2칸
+    g5(65,15,65,40) +                              // 꺾임 (↓)
+    g5(65,40,90,40) + g5(90,40,115,40) +          // 2행 우측 2칸
+    g5(115,40,115,65) + g5(115,65,115,90) +       // 우측 아래 (↓)
+    g5(115,90,90,90) +                             // 3행 우측 꺾임
+    g5(90,90,90,115) +                             // 꺾임 (↓)
+    g5(90,115,65,115) + g5(65,115,40,115) + g5(40,115,15,115) + // 하단 3칸
+    g5(15,115,15,90) + g5(15,90,15,65) + g5(15,65,15,40) + g5(15,40,15,15) + // 좌측 (↑)
+    n5(1,0,2) + n5(3,0,1) +
+    n5(0,1,1) + n5(3,1,2) +
+    n5(3,2,2) +
+    n5(0,3,2) + n5(2,3,2));
 
   // ── 규칙 1: 숫자 = 그 칸에 접한 선의 수 ──
   // 왼쪽: 2가 쓰인 칸에 2개 선 (정답)
@@ -1506,11 +1534,14 @@ function showHowTo() {
       <div class="howto-content">
 
         <div class="howto-goal">
-          <div class="howto-goal-svg">${goalSvg}</div>
+          <div class="howto-goal-svg-wrap">
+            <div class="howto-goal-svg">${goalSvg}</div>
+            <div class="howto-goal-example-label">완성 예시</div>
+          </div>
           <div class="howto-goal-text">
             <div class="howto-goal-title">목표</div>
             <p>점과 점 사이에 선을 그어<br><strong>하나의 닫힌 고리</strong>를 완성하세요.</p>
-            <p class="howto-goal-sub">고리는 시작도 끝도 없이 이어진<br>하나의 테두리입니다.</p>
+            <p class="howto-goal-sub">고리는 시작도 끝도 없이<br>이어진 하나의 테두리입니다.</p>
           </div>
         </div>
 

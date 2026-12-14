@@ -1440,15 +1440,29 @@ body {
   margin-bottom: 0.9rem;
 }
 
-.howto-goal-svg {
+.howto-goal-svg-wrap {
   flex-shrink: 0;
-  width: 72px;
-  height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.howto-goal-svg {
+  width: 110px;
+  height: 110px;
 }
 
 .howto-goal-svg svg {
   width: 100%;
   height: 100%;
+}
+
+.howto-goal-example-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: rgba(130, 135, 165, 0.75);
+  letter-spacing: 0.04em;
 }
 
 .howto-goal-text {
