@@ -1437,51 +1437,59 @@ function showHowTo() {
     return `<svg viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${content}</svg>`;
   }
 
-  // 규칙 1 — 숫자만큼 선 그리기
+  // ── 목표 SVG: 완성된 작은 고리 (2×2 칸) ──
+  const goalSvg = svg(dots() +
+    wall(15,15,55,15,'#5ab870') + wall(55,15,95,15,'#5ab870') +
+    wall(95,15,95,55,'#5ab870') + wall(95,55,95,95,'#5ab870') +
+    wall(95,95,55,95,'#5ab870') + wall(55,95,15,95,'#5ab870') +
+    wall(15,95,15,55,'#5ab870') + wall(15,55,15,15,'#5ab870'));
+
+  // ── 규칙 1: 숫자 = 그 칸에 접한 선의 수 ──
+  // 왼쪽: 2가 쓰인 칸에 2개 선 (정답)
   const r1Good = svg(dots() +
-    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') +  // top + right of cell(0,0)
-    num(35,35,'2','#5ab870'));
+    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') +
+    num(35,35,'2','#f0a830'));
+  // 오른쪽: 2가 쓰인 칸인데 선이 3개 (오답)
   const r1Bad = svg(dots() +
-    wall(15,15,55,15,'#e06060') + wall(55,15,55,55,'#e06060') + wall(15,55,55,55,'#e06060') + // 3 walls
+    wall(15,15,55,15,'#e06060') + wall(55,15,55,55,'#e06060') + wall(15,55,55,55,'#e06060') +
     num(35,35,'2','#e06060'));
 
-  // 규칙 2 — 하나의 닫힌 고리
+  // ── 규칙 2: 선이 모두 하나로 이어진 고리 ──
+  // 왼쪽: 하나의 닫힌 사각형 고리
   const r2Good = svg(dots() +
     wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') +
-    wall(15,55,55,55,'#5ab870') + wall(15,15,15,55,'#5ab870')); // 4 walls = closed square
+    wall(15,55,55,55,'#5ab870') + wall(15,15,15,55,'#5ab870'));
+  // 오른쪽: 3개 선만 그려져 열려 있음 (끊긴 고리)
   const r2Bad = svg(dots() +
     wall(15,15,55,15,'#e06060') + wall(55,15,55,55,'#e06060') +
-    wall(15,55,55,55,'#e06060')); // 3 walls open (missing left → open ends)
+    wall(15,55,55,55,'#e06060') +
+    `<circle cx="15" cy="15" r="5" fill="none" stroke="#e06060" stroke-width="2.5"/>` +
+    `<circle cx="15" cy="55" r="5" fill="none" stroke="#e06060" stroke-width="2.5"/>`);
 
-  // 규칙 3 — 갈라지거나 교차 금지
+  // ── 규칙 3: 한 점에서 선이 3개 이상 만나면 안 됨 ──
+  // 왼쪽: 한 점에서 선 2개만 만남 (L자, 올바름)
   const r3Good = svg(dots() +
-    wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870')); // L-corner at (55,55)
+    wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870'));
+  // 오른쪽: 한 점에서 선 3개 (T자, 고리 불가)
   const r3Bad = svg(dots() +
-    wall(15,55,55,55,'#e06060') + wall(55,55,95,55,'#e06060') + wall(55,15,55,55,'#e06060') + // T-junction
-    `<circle cx="55" cy="55" r="6" fill="none" stroke="#e06060" stroke-width="2"/>`); // highlight branch point
+    wall(15,55,55,55,'#e06060') + wall(55,55,95,55,'#e06060') + wall(55,15,55,55,'#e06060') +
+    `<circle cx="55" cy="55" r="6" fill="none" stroke="#e06060" stroke-width="2.5"/>`);
 
-  // 규칙 4 — 빈칸은 제한 없음
-  const r4Good = svg(dots() +
-    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870') + // 3 walls
-    `<text x="35" y="80" text-anchor="middle" fill="#5ab870" font-size="10" font-weight="700">제한 없음</text>`);
+  // ── 규칙 4: 숫자 없는 칸은 자유 ──
   const r4Num = svg(dots() +
-    wall(55,15,55,55,'#f0a830') +   // 1 wall
-    num(35,35,'1','#f0a830') +      // "1" at cell(0,0)
-    `<text x="35" y="80" text-anchor="middle" fill="#f0a830" font-size="10" font-weight="700">숫자 = 선 개수</text>`);
+    wall(55,15,55,55,'#f0a830') +
+    num(35,35,'1','#f0a830'));
+  const r4Free = svg(dots() +
+    wall(15,15,55,15,'#5ab870') + wall(55,15,55,55,'#5ab870') + wall(15,55,55,55,'#5ab870') +
+    `<text x="35" y="80" text-anchor="middle" fill="rgba(140,145,175,0.9)" font-size="11" font-weight="700">숫자 없음</text>`);
 
-  function rule(no, text, good, bad, badLabel) {
+  function rule(no, text, good, bad, goodLabel, badLabel) {
     return `
       <div class="howto-rule">
         <div class="rule-title"><span class="rule-no">${no}</span>${text}</div>
         <div class="rule-examples">
-          <div class="rule-ex">
-            ${good}
-            <div class="ex-label good">올바른 예</div>
-          </div>
-          <div class="rule-ex">
-            ${bad}
-            <div class="ex-label bad">${badLabel || '잘못된 예'}</div>
-          </div>
+          <div class="rule-ex">${good}<div class="ex-label good">${goodLabel || '올바른 예'}</div></div>
+          <div class="rule-ex">${bad}<div class="ex-label bad">${badLabel || '잘못된 예'}</div></div>
         </div>
       </div>`;
   }
@@ -1496,15 +1504,37 @@ function showHowTo() {
       </div>
 
       <div class="howto-content">
+
+        <div class="howto-goal">
+          <div class="howto-goal-svg">${goalSvg}</div>
+          <div class="howto-goal-text">
+            <div class="howto-goal-title">목표</div>
+            <p>점과 점 사이에 선을 그어<br><strong>하나의 닫힌 고리</strong>를 완성하세요.</p>
+            <p class="howto-goal-sub">고리는 시작도 끝도 없이 이어진<br>하나의 테두리입니다.</p>
+          </div>
+        </div>
+
         <div class="howto-rules">
-          ${rule(1, '숫자만큼 선을 그어주세요.', r1Good, r1Bad, '선이 너무 많음')}
-          ${rule(2, '모든 선이 하나의 닫힌 고리를 이뤄야 합니다.', r2Good, r2Bad, '고리가 열려 있음')}
-          ${rule(3, '선이 갈라지거나 교차하면 안 됩니다.', r3Good, r3Bad, '한 점에서 갈라짐')}
+          ${rule(1,
+            '숫자는 그 칸에 접한 선의 수입니다.',
+            r1Good, r1Bad,
+            '선 2개 → ✓',
+            '선 3개 → ✗ (숫자는 2)')}
+          ${rule(2,
+            '모든 선이 하나로 이어진 고리여야 합니다.',
+            r2Good, r2Bad,
+            '닫힌 고리 → ✓',
+            '끝이 열려 있음 → ✗')}
+          ${rule(3,
+            '한 점에서 선이 3개 이상 만나면 안 됩니다.',
+            r3Good, r3Bad,
+            '2개만 만남 → ✓',
+            '3개 만남 → ✗')}
           <div class="howto-rule">
-            <div class="rule-title"><span class="rule-no">4</span>빈칸은 선 개수 제한이 없습니다.</div>
+            <div class="rule-title"><span class="rule-no">4</span>숫자 없는 칸은 선 개수가 자유입니다.</div>
             <div class="rule-examples">
               <div class="rule-ex">${r4Num}<div class="ex-label" style="color:var(--wall)">숫자 있는 칸</div></div>
-              <div class="rule-ex">${r4Good}<div class="ex-label good">빈 칸 (자유)</div></div>
+              <div class="rule-ex">${r4Free}<div class="ex-label good">숫자 없는 칸 (자유)</div></div>
             </div>
           </div>
         </div>
