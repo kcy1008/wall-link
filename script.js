@@ -1670,19 +1670,35 @@ function _applyCheck() {
     return;
   }
 
+  // 정답 엣지 총 수 계산
+  let totalSolutionEdges = 0;
+  for (let r = 0; r <= size; r++)
+    for (let c = 0; c < size; c++)
+      if (H[r][c] === 1) totalSolutionEdges++;
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c <= size; c++)
+      if (V[r][c] === 1) totalSolutionEdges++;
+
   // 잘못된 선 (솔루션에 없는 벽)
   const wrongEdges = placedWalls.filter(e =>
     e.type === 'h' ? H[e.r][e.c] !== 1 : V[e.r][e.c] !== 1
   );
+
+  // 올바르게 그린 선 / 아직 안 그린 정답 선
+  const correctCount = placedWalls.length - wrongEdges.length;
+  const missingCount = totalSolutionEdges - correctCount;
 
   // 횟수 차감
   checkState.remaining--;
   _updateCheckBtn();
 
   if (wrongEdges.length === 0) {
-    _showCheckToast('현재까지 잘하고 있어요!', 'good');
+    const msg = missingCount === 0
+      ? '완벽해요! 모든 선이 맞아요.'
+      : '현재까지 잘하고 있어요! 아직 ' + missingCount + '개 선이 남았어요.';
+    _showCheckToast(msg, 'good');
   } else {
-    _showCheckToast('잘못된 선이 ' + wrongEdges.length + '개 있어요.', 'bad');
+    _showCheckToast('잘못된 선 ' + wrongEdges.length + '개 · 아직 그릴 선 ' + missingCount + '개', 'bad');
 
     // 빨간 하이라이트 1.5초 후 페이드
     wrongEdges.forEach(e => {
